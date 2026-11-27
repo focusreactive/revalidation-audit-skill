@@ -1,0 +1,6 @@
+node_modules/
+# Screenshots and audits made while developing.
+dev/shots/
+dev/demo-audit/
+/revalidation-audit/
+.env

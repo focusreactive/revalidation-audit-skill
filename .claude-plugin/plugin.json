@@ -1,0 +1,8 @@
+{
+  "name": "revalidation-audit",
+  "version": "0.2.2",
+  "description": "Audit and fix how a Next.js site on Sanity revalidates its cache: which publish marks which routes stale, where one publish re-renders far too much, where content is never refreshed. Measured with sync tags, proven by tests and differential checks.",
+  "author": { "name": "FocusReactive" },
+  "license": "MIT",
+  "keywords": ["nextjs", "sanity", "revalidation", "cache", "sync-tags", "audit"]
+}

@@ -1,0 +1,44 @@
+# revalidation-audit
+
+A Claude Code skill that audits and fixes how a Next.js site on Sanity revalidates its cache:
+which publish re-renders which routes, where one publish re-renders far too much, and where
+content is never refreshed.
+
+About the skill:
+[Revalidation Audit Skill: Fix Sanity Revalidation in Next.js](https://focusreactive.com/blog/nextjs-sanity-sync-tag-map/).
+
+![The coverage table: routes against documents, coloured by the tag through which a publish reaches the route](skills/revalidation-audit/docs/coverage-table.png)
+
+## Install
+
+As a Claude Code plugin, in a Claude Code session:
+
+```
+/plugin marketplace add focusreactive/revalidation-audit-skill
+/plugin install revalidation-audit@revalidation-audit
+```
+
+Or as a skill only, with the [`skills`](https://www.npmjs.com/package/skills) CLI:
+
+```bash
+npx skills add focusreactive/revalidation-audit-skill            # this project
+npx skills add focusreactive/revalidation-audit-skill --global   # all projects
+```
+
+Then run `/revalidation-audit [path to the project]`. What it does, how to read the table and
+the access levels: [`skills/revalidation-audit/README.md`](skills/revalidation-audit/README.md).
+
+## Read more
+
+How sync tags work, how GROQ query shapes change them, and the pitfalls found on real sites:
+[Sanity Sync Tags: How GROQ Queries Affect Next.js Cache Revalidation](https://focusreactive.com/blog/sanity-sync-tags-for-revalidation/).
+
+## Development
+
+The repository root is the plugin and its own marketplace (`.claude-plugin/`); the skill is
+`skills/revalidation-audit/`. How to work on it: [`CLAUDE.md`](CLAUDE.md). Tests:
+`node --test`.
+
+## License
+
+MIT, FocusReactive. See [`LICENSE`](LICENSE).

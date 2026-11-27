@@ -1,0 +1,101 @@
+{
+  "name": "example site",
+  "documentTypes": ["page", "post", "header"],
+  "ignoreTypes": [],
+  "templates": [
+    {
+      "id": "page",
+      "label": "/[lang]/[[...slug]]",
+      "role": "page",
+      "route": "app/[lang]/[[...slug]]/page.tsx",
+      "queries": [
+        {
+          "name": "PAGE_QUERY",
+          "source": "src/sanity/queries.ts:42",
+          "groq": "*[_type == \"page\" && slug.current == $slug && language == $language][0]{ title, sections[]{ ... } }",
+          "predicted": [
+            {
+              "types": ["page"],
+              "class": "slug",
+              "use": "content",
+              "origin": "the page lookup `slug.current == $slug`: the field is named slug",
+              "rule": "sync-tags 1, 2"
+            }
+          ]
+        },
+        {
+          "name": "HEADER_QUERY",
+          "source": "app/[lang]/layout.tsx:18",
+          "groq": "*[_type == \"header\" && language == $language][0]{ links[]{ label, \"href\": url->slug.current } }",
+          "predicted": [
+            {
+              "types": ["header"],
+              "class": "type",
+              "use": "content",
+              "origin": "`_type == \"header\" && language == $language`: language is no selector",
+              "rule": "sync-tags 1"
+            },
+            {
+              "types": ["page", "post"],
+              "class": "document",
+              "use": "link",
+              "origin": "`url->slug.current` in the header links",
+              "rule": "dereference"
+            }
+          ]
+        }
+      ],
+      "params": {
+        "groq": "*[_type == \"page\" && defined(slug.current)]{ \"slug\": slug.current, language }",
+        "map": { "slug": "slug", "language": "language" }
+      },
+      "path": "/{language}/{slug}"
+    },
+    {
+      "id": "sitemap",
+      "label": "/sitemap.xml",
+      "role": "list",
+      "route": "app/sitemap.ts",
+      "queries": [
+        {
+          "name": "SITEMAP_QUERY",
+          "source": "src/sanity/queries.ts:90",
+          "groq": "*[_type in [\"page\", \"post\"] && defined(slug.current)]{ \"slug\": slug.current, _updatedAt }",
+          "predicted": [
+            {
+              "types": ["page", "post"],
+              "class": "type",
+              "use": "link",
+              "origin": "`_type in [\"page\", \"post\"]` with no narrower selector: broad on purpose, a new document must appear",
+              "rule": "sync-tags 1"
+            }
+          ]
+        }
+      ],
+      "path": "/sitemap.xml"
+    },
+    {
+      "id": "static-params",
+      "label": "generateStaticParams",
+      "role": "build",
+      "route": "app/[lang]/[[...slug]]/page.tsx",
+      "queries": [
+        {
+          "name": "PAGE_PARAMS_QUERY",
+          "source": "src/sanity/queries.ts:70",
+          "groq": "*[_type == \"page\" && defined(slug.current)]{ \"slug\": slug.current, language }",
+          "predicted": [
+            {
+              "types": ["page"],
+              "class": "type",
+              "use": "link",
+              "origin": "`_type == \"page\"`: build only, never revalidated",
+              "rule": "sync-tags 1"
+            }
+          ]
+        }
+      ],
+      "path": "generateStaticParams"
+    }
+  ]
+}

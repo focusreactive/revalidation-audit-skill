@@ -1,0 +1,12 @@
+{
+  "name": "revalidation-audit",
+  "description": "Marketplace for the revalidation-audit plugin. The plugin is the marketplace root itself.",
+  "owner": { "name": "FocusReactive" },
+  "plugins": [
+    {
+      "name": "revalidation-audit",
+      "source": "./",
+      "description": "Audit and fix cache revalidation of a Next.js site on Sanity, from sync tags."
+    }
+  ]
+}

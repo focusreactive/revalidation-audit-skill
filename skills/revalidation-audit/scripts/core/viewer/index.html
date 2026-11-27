@@ -1,0 +1,1754 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sync tag map</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fbfbfa;
+        --panel: #ffffff;
+        --ink: #1d1f22;
+        --muted: #6b7078;
+        --line: #e3e4e6;
+        --sel: #fff1b8;
+        --c-document: #2f9e5b;
+        --c-slug: #2b8fd6;
+        --c-type: #e8892b;
+        --c-any: #d64545;
+        --c-draft: #9a9ea6;
+        --c-unknown: #555;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #16181b;
+          --panel: #1d2024;
+          --ink: #e6e7e9;
+          --muted: #9298a2;
+          --line: #30343a;
+          --sel: #3d3612;
+          --c-document: #3fb56d;
+          --c-slug: #4aa3e8;
+          --c-type: #f09a42;
+          --c-any: #ef5f5f;
+          --c-draft: #7d828b;
+          --c-unknown: #bbb;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #16181b;
+        --panel: #1d2024;
+        --ink: #e6e7e9;
+        --muted: #9298a2;
+        --line: #30343a;
+        --sel: #3d3612;
+        --c-document: #3fb56d;
+        --c-slug: #4aa3e8;
+        --c-type: #f09a42;
+        --c-any: #ef5f5f;
+        --c-draft: #7d828b;
+        --c-unknown: #bbb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          13px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      code,
+      .mono {
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+        font-size: 12px;
+      }
+      a {
+        color: var(--ink);
+        text-decoration: underline;
+        text-decoration-color: var(--muted);
+        text-underline-offset: 2px;
+        cursor: pointer;
+      }
+      header {
+        padding: 12px 20px 8px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 20px;
+        align-items: baseline;
+      }
+      header h1 {
+        font-size: 15px;
+        margin: 0;
+        font-weight: 650;
+      }
+      .meta,
+      .cnt {
+        color: var(--muted);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        padding: 8px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .controls label,
+      .bar label {
+        color: var(--muted);
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      select,
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+      }
+      button {
+        cursor: pointer;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+      .seg button[aria-pressed="true"],
+      .toggle[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        min-height: 0;
+      }
+      .stage {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        padding: 12px 20px;
+        gap: 10px;
+      }
+      .scroll {
+        overflow: auto;
+        min-height: 0;
+        flex: 0 1 auto;
+        max-width: 100%;
+        align-self: flex-start;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0 0 10px;
+        background: var(--bg);
+        scrollbar-width: thin;
+        scrollbar-color: var(--muted) transparent;
+      }
+      .scroll::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+      .scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .scroll::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--muted) 55%, transparent);
+        border-radius: 6px;
+        border: 2px solid var(--bg);
+      }
+      .scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--muted);
+      }
+      .scroll::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+      .seg button.locked {
+        color: var(--muted);
+      }
+      .calm {
+        color: var(--muted);
+        max-width: 720px;
+        padding: 28px 0;
+      }
+      .calm p {
+        margin: 0 0 8px;
+      }
+      .check {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--ink);
+        cursor: pointer;
+        user-select: none;
+      }
+      .check input {
+        accent-color: var(--ink);
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        cursor: pointer;
+      }
+      aside {
+        border-left: 1px solid var(--line);
+        padding: 14px 16px;
+        background: var(--panel);
+        overflow: auto;
+        min-height: 0;
+        position: relative;
+      }
+      main[data-layout="closed"] {
+        grid-template-columns: minmax(0, 1fr) 0;
+      }
+      main[data-layout="closed"] aside {
+        display: none;
+      }
+      main[data-layout="full"] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      main[data-layout="full"] .stage {
+        display: none;
+      }
+      main[data-layout="full"] aside {
+        border-left: 0;
+        padding: 18px 28px;
+      }
+      main[data-layout="full"] .pbody {
+        max-width: 1280px;
+      }
+      .ptools {
+        position: sticky;
+        top: 0;
+        float: right;
+        display: flex;
+        gap: 4px;
+        z-index: 2;
+        margin: -4px -6px 0 8px;
+      }
+      .ptools button {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        font-size: 15px;
+        line-height: 1;
+        background: var(--panel);
+      }
+      .ptools button:hover {
+        background: var(--line);
+      }
+      aside .grow {
+        flex: 1;
+      }
+      aside li.nw {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+      }
+      aside li.nw > .glyph {
+        margin-top: 2px;
+      }
+      aside .fc {
+        display: inline-flex;
+        gap: 3px;
+        align-items: center;
+        margin-left: 8px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      aside .pl {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      aside .pl .glyph {
+        margin-top: 2px;
+      }
+      aside code {
+        font-size: 11px;
+        background: color-mix(in srgb, var(--line) 50%, transparent);
+        padding: 0 3px;
+        border-radius: 3px;
+      }
+      table.pt {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12px;
+      }
+      table.pt th {
+        text-align: left;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 11px;
+        padding: 4px 10px 4px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      table.pt td {
+        vertical-align: top;
+        padding: 6px 10px 6px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+      aside h2 {
+        font-size: 13px;
+        margin: 0 0 4px;
+      }
+      aside h3 {
+        font-size: 11px;
+        margin: 16px 0 6px;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      aside ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      aside li {
+        padding: 3px 0;
+        border-bottom: 1px dashed var(--line);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      aside p {
+        margin: 6px 0;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(0, 1fr) 40%;
+        }
+        aside {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+
+      /* the selectivity palette, used everywhere */
+      .k-document {
+        --k: var(--c-document);
+      }
+      .k-slug {
+        --k: var(--c-slug);
+      }
+      .k-type {
+        --k: var(--c-type);
+      }
+      .k-any {
+        --k: var(--c-any);
+      }
+      .k-draft {
+        --k: var(--c-draft);
+      }
+      .k-unknown,
+      .k-none {
+        --k: var(--c-unknown);
+      }
+      .kt {
+        color: var(--k);
+        font-weight: 600;
+      }
+      .pill {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 9px;
+        font-size: 11px;
+        border: 1px solid color-mix(in srgb, var(--k, var(--muted)) 60%, transparent);
+        color: var(--k, var(--muted));
+        margin: 1px 4px 1px 0;
+        white-space: nowrap;
+      }
+
+      .lg {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 6px 28px;
+        max-width: 1100px;
+        padding-top: 2px;
+      }
+      .lg h4 {
+        margin: 0 0 4px;
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .lg ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .lg li {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 2px 0;
+      }
+      .lg li .glyph {
+        margin-top: 1px;
+      }
+      .lg p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .legend,
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        color: var(--muted);
+        align-items: center;
+      }
+      .legend span {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .glyph {
+        position: relative;
+        width: 16px;
+        height: 16px;
+        display: inline-block;
+        flex: none;
+      }
+      .glyph:not(.cellg) .gl {
+        inset: 1px;
+      }
+      .glyph.cellg {
+        position: absolute;
+        inset: 0;
+        width: auto;
+        height: auto;
+      }
+
+      /* matrix */
+      table.m {
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      table.m th,
+      table.m td {
+        padding: 0;
+      }
+      table.m thead th {
+        position: sticky;
+        background: var(--bg);
+        z-index: 2;
+      }
+      table.m thead tr:first-child th {
+        top: 0;
+        height: 22px;
+      }
+      table.m thead tr:nth-child(2) th {
+        top: 22px;
+      }
+      table.m thead th.row {
+        left: 0;
+      }
+      th.row {
+        position: sticky;
+        left: 0;
+        background: var(--bg);
+        z-index: 1;
+        text-align: left;
+        padding: 0 14px 0 10px !important;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        height: 30px;
+        border-right: 1px solid var(--line);
+      }
+      table.m thead th.row {
+        z-index: 3;
+      }
+      th.row .sub {
+        color: var(--muted);
+        font-weight: 400;
+        margin-left: 6px;
+        font-size: 11px;
+      }
+      th.row.tpl {
+        font-weight: 650;
+      }
+      th.row.route {
+        font-weight: 400;
+        padding-left: 30px !important;
+      }
+      th.row .tg {
+        display: inline-block;
+        width: 16px;
+        color: var(--muted);
+      }
+      tr.sec th {
+        font-size: 11px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+        padding-top: 10px !important;
+        cursor: default;
+      }
+      tr.build th.row {
+        color: var(--muted);
+      }
+      tr.build td.c .glyph {
+        opacity: 0.5;
+      }
+      th.col {
+        width: 30px;
+        min-width: 30px;
+        max-width: 30px;
+        cursor: pointer;
+        vertical-align: bottom;
+      }
+      th.col .lab {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        white-space: nowrap;
+        padding: 6px 0 4px;
+        font-weight: 400;
+        color: var(--muted);
+        max-height: 170px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin: 0 auto;
+      }
+      th.col.agg .lab {
+        color: var(--ink);
+        font-weight: 650;
+      }
+      th.grp {
+        text-align: left;
+        font-weight: 600;
+        font-size: 11px;
+        color: var(--muted);
+        padding: 0 4px !important;
+        border-left: 2px solid var(--line);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 0;
+        cursor: pointer;
+      }
+      td.c {
+        width: 30px;
+        min-width: 30px;
+        max-width: 30px;
+        height: 30px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        position: relative;
+        cursor: pointer;
+      }
+      td.c.gs,
+      th.col.gs {
+        box-shadow: inset 2px 0 0 var(--line);
+      }
+      td.c:hover {
+        outline: 2px solid var(--ink);
+        outline-offset: -2px;
+        z-index: 1;
+      }
+      td.c.hl,
+      th.col.hl,
+      tr.hl > th.row,
+      tr.hl > td.c {
+        background: var(--sel);
+      }
+      td.c .sum {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+      td.c .sum.k-document,
+      td.c .sum.k-slug,
+      td.c .sum.k-type,
+      td.c .sum.k-any {
+        color: var(--k);
+      }
+      td.c .sum .warn {
+        color: var(--c-any);
+        margin-left: 1px;
+      }
+      td.c.agg {
+        background: color-mix(in srgb, var(--line) 35%, transparent);
+      }
+      td.mark {
+        padding: 0 8px !important;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      /* glyphs: colour = most selective shared tag class, shape = how the route uses the document */
+      .gl {
+        position: absolute;
+        inset: 4px;
+        border-radius: 2px;
+      }
+      .f-content .gl {
+        background: var(--k);
+      }
+      .f-link .gl {
+        border: 4px solid var(--k);
+      }
+      .glyph:not(.cellg).f-link .gl {
+        border-width: 3px;
+      }
+      .f-over .gl {
+        background: repeating-linear-gradient(135deg, var(--k) 0 2.5px, transparent 2.5px 6px);
+      }
+      .f-missed .gl {
+        border: 2px solid var(--ink);
+      }
+      td.c.hl .gl,
+      tr.hl > td.c .gl {
+        box-shadow: 0 0 0 1px var(--bg);
+      }
+      .f-missed .gl::after {
+        content: "!";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 11px;
+        color: var(--ink);
+      }
+      .num {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+      }
+      .f-content .num {
+        color: #fff;
+      }
+      .f-link .num,
+      .f-over .num {
+        color: var(--ink);
+        text-shadow:
+          0 0 3px var(--bg),
+          0 0 3px var(--bg);
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--k);
+        margin-right: 4px;
+      }
+      #tip {
+        position: fixed;
+        pointer-events: none;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+        max-width: 460px;
+        z-index: 10;
+        display: none;
+      }
+      #tip .t {
+        font-weight: 650;
+        margin-bottom: 4px;
+      }
+      #tip .tl {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 1px 0;
+      }
+      #tip .tsec {
+        font-size: 10px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+        margin: 8px 0 2px;
+      }
+      #tip p {
+        margin: 6px 0 0;
+      }
+      #tip .tx {
+        padding: 1px 0;
+      }
+      .empty {
+        color: var(--muted);
+        padding: 40px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Sync tag map</h1>
+      <span class="meta" id="meta">…</span>
+    </header>
+    <div class="controls">
+      <div class="seg" role="group">
+        <button data-view="code"></button>
+        <button data-view="fetch"></button>
+      </div>
+      <label
+        >Run
+        <select id="run"></select
+      ></label>
+      <label title="A document's publish: which routes it invalidates"
+        >On Publish
+        <select id="event"></select
+      ></label>
+      <button id="clear">Clear</button>
+      <button id="theme">Theme</button>
+    </div>
+    <main>
+      <div class="stage" id="stage"><div class="empty">…</div></div>
+      <aside id="side"></aside>
+    </main>
+    <div id="tip"></div>
+
+    <script>
+      // The view renders collected.json and analysis.json and draws no conclusion about the site:
+      // relations, verdicts, aggregates and impacts all come from analysis.json.
+
+      const TEXT = {
+        view_code: "Code",
+        view_fetch: "Fetch",
+        none: "none",
+        built: "built",
+        only: "Only intersections",
+        onlyHint:
+          "with a row selected, keep the columns it meets; with a column selected, the rows",
+        k_document: "_id tag: the route is subscribed to this document itself",
+        k_slug: "slug tag: to documents with this slug value",
+        k_type:
+          "_type tag: to the whole type; it catches this publish, and every other one of the type",
+        k_any: "all: to everything; any publish at all reaches it",
+        f_content: "shows its content",
+        f_link: "shows only a link to it (URL fields)",
+        f_over: "does not show it, still invalidated",
+        f_missed: "shows it, but no tag of its publish: never refreshed",
+        legendColour:
+          "Colour · what the route reacts to when the document is published: the broadest tag they share",
+        legendShape: "Shape · how the route uses the document",
+        roles: {
+          page: "Pages",
+          list: "Lists · revalidated",
+          build: "Build only · not revalidated",
+        },
+        routes: (n) => `${n} route${n === 1 ? "" : "s"}`,
+        docs: (n) => `${n} doc${n === 1 ? "" : "s"}`,
+        coverageNote:
+          "Rows: route templates; ▸ opens one into its URLs. Columns: document types; ▸ opens one into its documents. A Σ cell is a sum: the number of route × document pairs with any relation in it, and a red ! when one of them is never refreshed. Hover or click it for the breakdown.",
+        widest: "Widest publishes",
+        widestLine: (n, l, s) =>
+          `reaches ${n} route(s) that do not use it, ${l} that only link to it, ${s} that show it`,
+        clickHint: "Click a row or column header to select it, a cell for both, ▸ to open a group.",
+        predictedPublish: "Publish of this document (predicted)",
+        observedEvent: "Observed publish",
+        sends: "Tags it sends",
+        noInvocation: "none: no invocation",
+        draftNote: (t) =>
+          `A Studio publish also sends the draft tag <span class="mono">${t}</span>; no published-perspective route carries it.`,
+        invalidates: (h, n) => `Invalidates ${h} of ${n} revalidated routes`,
+        showsNot: "Show it, never refreshed",
+        template: "Template",
+        role: "Role",
+        queries: "Queries",
+        alias: "Alias",
+        tagsByClass: "Tags by class",
+        showsDocs: "Documents it shows",
+        overDocs: "Invalidated by, without showing them",
+        pairTitle: "Route × document",
+        via: "Reached from",
+        sharedTags: "Shared tags",
+        noShared: "no shared tag",
+        pairSentence: (rel, cls) =>
+          `${rel}; ${cls ? `refreshed when it is published, through its <b class="kt k-${cls}">${cls === "any" ? "all" : cls}</b> tag` : "<b>never refreshed</b> when it is published"}.`,
+        relContent: "The route shows content of this document",
+        relLink: "The route shows only a link to this document",
+        relNone: "The route does not show this document",
+        typeDocs: "Documents of this type",
+        aggBreakdown: "Pairs in this cell",
+        route: "Route",
+        loadFail: "Could not load the audit:",
+        howToRead: "How to read it",
+        mode_predicted: "Predicted from code",
+        lvl_code: "Code",
+        lvl_fetch: "Fetch",
+        lvl_code_gives:
+          "template × document type, predicted from the query shapes, each tag with the fragment that causes it",
+        lvl_fetch_gives:
+          "each route × each document, measured: which documents a page shows, which it only links to, needless invalidations, real tags; the prediction checked cell by cell",
+        lvl_code_touches: "nothing: the code is only read",
+        lvl_fetch_touches:
+          "queries run read-only against the dataset with the project's credentials; the app may be built",
+        lvlLocked: (l) => `🔒 ${l} needs the person's explicit approval.`,
+        lvlNoData: (l) => `${l} is allowed, nothing collected for it yet.`,
+        lvlGives: "Gives:",
+        lvlTouches: "Touches:",
+        lvlHowTo: (l) =>
+          `Tell the agent in so many words that you allow level ${l}; it records that in permissions.json and only then goes on.`,
+        lvl_code_run: "The agent annotates the queries in routes.json and runs analyze.mjs.",
+        lvl_fetch_run: "The agent runs collect.mjs, then analyze.mjs.",
+        predictionMeta: "prediction from the code, nothing run yet",
+        predictionNote:
+          "Template × document type, from the agent's reading of every query: no query has been run. The tag classes follow the measured rules; per-document detail needs level fetch.",
+        predictionHow:
+          "Each cell: how the template uses documents of the type, and the broadest tag through which their publish reaches it, predicted from the query shapes. Click a cell for the fragments that cause it.",
+        predWhy: "Why: the query fragments",
+        predDeps: "What its queries depend on",
+        predPublish: "A publish of this type reaches",
+        predRisks: "Never refreshed (predicted)",
+        predBroad: "Broad: type or all",
+        noPrediction: "routes.json has no predicted tags yet.",
+        alsoOwn: (c) =>
+          `It also shares the document's own ${c} tag, so it would stay covered, precisely, if the broader tag went away.`,
+        panelFull: "Full screen",
+        panelSide: "Back to the side",
+        panelClose: "Close; a click in the table opens it again",
+        document: "Document",
+        readFields: "What the query read from it",
+        onlyId: "only _id and _type",
+        routesTitle: "Routes",
+        shownOver: (s, o) => `shown in ${s}, invalidates ${o} more`,
+        tipNone:
+          "No relation: the route does not show the document and its publish does not reach the route.",
+        tipRoot: "the route's main document",
+        tipTranslation: (id) => `(the language version of ${id})`,
+        tipRefresh: "Its publish refreshes the route through",
+        tipNever:
+          "nothing: no tag of its publish is on the route, so the route never refreshes for it",
+        mean_document: () => "its own _id tag: only a publish of this document does it.",
+        mean_slug: () =>
+          "its slug tag: a publish of any document with the same slug value does it.",
+        mean_type: (t) => `the _type tag: a publish of any <b>${t}</b> does it, this one included.`,
+        mean_any: () => "the “all” tag: any publish at all does it.",
+        tipInRoutes: (k, n) => `in ${k} of ${n} routes of the template`,
+        tipInDocs: (k, n) => `${k} of ${n} documents of the type`,
+        tipPairs: (n) => `${n} route × document pairs`,
+        tipTemplateHint:
+          "All of them: the template causes it (the query or the shared header). A few: the content of those pages does.",
+      };
+      const CLASSES = ["document", "slug", "type", "any"];
+      const FORMS = ["content", "link", "over", "missed"];
+      const clsName = (c) => (c === "any" ? "all" : c);
+
+      // state.view is the level shown: code or fetch.
+      const state = {
+        C: null,
+        A: null,
+        view: null,
+        run: null,
+        event: null,
+        row: null,
+        col: null,
+        openTpl: new Set(),
+        openType: new Set(),
+        only: false,
+        focus: null,
+        panel: "side",
+      };
+      {
+        const h = new URLSearchParams(location.hash.slice(1));
+        for (const k of ["view", "run", "event", "row", "col", "focus", "panel"])
+          if (h.get(k)) state[k] = h.get(k);
+        if (h.get("tpl")) state.openTpl = new Set(h.get("tpl").split(","));
+        if (h.get("types")) state.openType = new Set(h.get("types").split(","));
+        if (h.get("only") === "1") state.only = true;
+      }
+      const L = (key, ...a) => {
+        const v = TEXT[key];
+        return typeof v === "function" ? v(...a) : v;
+      };
+      const $ = (s) => document.querySelector(s);
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+
+      // ---- lookups into the two files ----------------------------------------------------------
+      const crun = () => state.C.runs.find((r) => r.id === state.run);
+      const arun = () => state.A.runs.find((r) => r.id === state.run);
+      const doc = (id) => state.C.documents[id];
+      const tag = (t) => state.C.tags[t] ?? { class: "unknown", ref: null };
+      const tagName = (t) => (tag(t).class === "any" ? "all" : `${tag(t).class}: ${tag(t).ref}`);
+      const route = (id) => crun().routes.find((r) => r.id === id);
+      const tpl = (id) => crun().templates.find((t) => t.id === id);
+      const eventById = (id) => state.A.events.find((e) => e.id === id);
+      const isTpl = (k) => !!k?.startsWith("template:");
+      const isType = (k) => !!k?.startsWith("type:");
+
+      // The cell for a row key (route id or template:x) and a column key (doc id or type:x).
+      function cellAt(row, col) {
+        const a = arun();
+        if (!isTpl(row) && !isType(col)) {
+          const c = a.cells[row]?.[col];
+          return c ? { single: c } : null;
+        }
+        const g = a.aggregates[row]?.[col];
+        return g ? { agg: g } : null;
+      }
+      const formOf = (rel, cover) =>
+        rel && rel !== "none" && (!cover || cover === "none")
+          ? "missed"
+          : !rel || rel === "none"
+            ? "over"
+            : rel;
+      // How a cell looks. A sum takes the broadest colour and the strongest shape among its pairs.
+      function look(cell) {
+        if (cell.single)
+          return {
+            form: formOf(cell.single.rel, cell.single.reach),
+            cls: cell.single.reach ?? "none",
+          };
+        let cls = null,
+          form = null,
+          n = 0;
+        for (const [key, count] of Object.entries(cell.agg)) {
+          n += count;
+          const [rel, cover] = key.split(":");
+          if (cover !== "none" && (!cls || CLASSES.indexOf(cover) > CLASSES.indexOf(cls)))
+            cls = cover;
+          const f = formOf(rel, cover);
+          if (!form || FORMS.indexOf(f) < FORMS.indexOf(form)) form = f;
+        }
+        return { form, cls: cls ?? "none", n };
+      }
+      const glyph = (form, cls, n, fill = false) =>
+        `<span class="glyph ${fill ? "cellg" : ""} f-${form} k-${cls}"><i class="gl"></i>${n !== undefined ? `<b class="num">${n}</b>` : ""}</span>`;
+
+      // ---- rows and columns ----------------------------------------------------------------------
+      function rowsList() {
+        const out = [];
+        for (const role of ["page", "list", "build"]) {
+          const tpls = crun().templates.filter((t) => t.role === role);
+          if (!tpls.length) continue;
+          out.push({ kind: "sec", role });
+          for (const t of tpls) {
+            const rs = crun().routes.filter((r) => r.template === t.id);
+            out.push({ kind: "tpl", key: `template:${t.id}`, t, n: rs.length, role });
+            if (state.openTpl.has(t.id))
+              for (const r of rs) out.push({ kind: "route", key: r.id, r, role });
+          }
+        }
+        return out;
+      }
+      function colsList() {
+        const byType = new Map();
+        for (const [id, d] of Object.entries(state.C.documents)) {
+          if (!byType.has(d.type)) byType.set(d.type, []);
+          byType.get(d.type).push(id);
+        }
+        const out = [];
+        for (const type of [...byType.keys()].sort()) {
+          out.push({ kind: "type", key: `type:${type}`, type, n: byType.get(type).length });
+          if (state.openType.has(type))
+            for (const id of byType.get(type).sort()) out.push({ kind: "doc", key: id, type });
+        }
+        return out;
+      }
+
+      // ---- rendering -------------------------------------------------------------------------------
+      // The level of detail shown: what each level of access produces (references/method.md).
+      const LEVELS = ["code", "fetch"];
+      const allowed = (lvl) => LEVELS.indexOf(state.P?.level ?? "code") >= LEVELS.indexOf(lvl);
+      const hasData = (lvl) => (lvl === "code" ? !!state.A?.prediction : !!state.C);
+      const predicting = () => state.view === "code";
+      // The prediction shown in Code: the one of the selected run's routes file, or one chosen.
+      function currentPrediction() {
+        const all = state.A?.predictions ?? {};
+        return (
+          all[state.pred] ?? all[arunById(state.run)?.prediction] ?? state.A?.prediction ?? null
+        );
+      }
+      const arunById = (id) => state.A?.runs?.find((r) => r.id === id);
+
+      function render() {
+        if (!state.A) return;
+        const h = new URLSearchParams({
+          view: state.view,
+          run: state.run ?? "",
+          event: state.event ?? "",
+          row: state.row ?? "",
+          col: state.col ?? "",
+          focus: state.focus ?? "",
+          panel: state.panel,
+          tpl: [...state.openTpl].join(","),
+          types: [...state.openType].join(","),
+          only: state.only ? "1" : "",
+        });
+        history.replaceState(null, "", "#" + h);
+        document.querySelectorAll("[data-view]").forEach((b) => {
+          const lvl = b.dataset.view;
+          b.setAttribute("aria-pressed", String(lvl === state.view));
+          b.classList.toggle("locked", !allowed(lvl));
+          b.textContent = L(`view_${lvl}`);
+          b.title = L(`lvl_${lvl}_gives`);
+        });
+        const preds = Object.keys(state.A?.predictions ?? {});
+        $("#run").closest("label").style.display = predicting()
+          ? preds.length > 1
+            ? ""
+            : "none"
+          : state.C
+            ? ""
+            : "none";
+        $("#event").closest("label").style.display = state.C && !predicting() ? "" : "none";
+        if (!allowed(state.view) || !hasData(state.view)) {
+          $("#stage").innerHTML = lockedView(state.view);
+          $("main").dataset.layout = "closed";
+          $("#side").innerHTML = "";
+          return;
+        }
+        if (predicting()) {
+          $("#stage").innerHTML = predictionView();
+          $("main").dataset.layout = state.panel;
+          $("#side").innerHTML = state.panel === "closed" ? "" : predSide();
+          return;
+        }
+        $("#stage").innerHTML = coverage();
+        $("main").dataset.layout = state.panel;
+        $("#side").innerHTML = state.panel === "closed" ? "" : side();
+      }
+
+      function legend(withShapes = true, note = "") {
+        const list = (items) =>
+          `<ul>${items.map(([g, t]) => `<li>${g}<span>${t}</span></li>`).join("")}</ul>`;
+        return `<div class="lg">
+    <div><h4>${L("legendColour")}</h4>${list(CLASSES.map((c) => [glyph("content", c), `<b class="kt k-${c}">${clsName(c)}</b> ${esc(L(`k_${c}`).split(": ")[1])}`]))}</div>
+    ${withShapes ? `<div><h4>${L("legendShape")}</h4>${list(FORMS.map((f) => [glyph(f, "none"), esc(L(`f_${f}`))]))}</div>` : ""}
+    ${note ? `<div><h4>${L("howToRead")}</h4><p>${note}</p></div>` : ""}
+  </div>`;
+      }
+
+      function coverage() {
+        let rows = rowsList();
+        let cols = colsList();
+        cols = cols.filter((c) => rows.some((r) => r.key && cellAt(r.key, c.key)));
+        if (state.only && state.row)
+          cols = cols.filter((c) => cellAt(state.row, c.key) || c.key === state.col);
+        if (state.only && state.col)
+          rows = rows.filter(
+            (r) => r.kind === "sec" || cellAt(r.key, state.col) || r.key === state.row,
+          );
+        rows = rows.filter(
+          (r, i) =>
+            r.kind !== "sec" || rows.slice(i + 1).find((x) => x.kind !== "sec")?.role === r.role,
+        );
+        const ev = state.event ? eventById(state.event) : null;
+        const hit = ev
+          ? Object.fromEntries(
+              crun()
+                .routes.map((r) => [
+                  r.id,
+                  [...CLASSES]
+                    .reverse()
+                    .find((c) => r.tags.some((t) => ev.tags.includes(t) && tag(t).class === c)),
+                ])
+                .filter(([, c]) => c),
+            )
+          : null;
+
+        const groups = [];
+        for (const c of cols) {
+          const g = groups.at(-1);
+          if (g && g.type === c.type) g.list.push(c);
+          else groups.push({ type: c.type, list: [c] });
+        }
+
+        let h = `<div class="bar"><label class="check"><input type="checkbox" id="only" ${state.only ? "checked" : ""}>${L("only")}</label><span class="cnt">${L("onlyHint")}</span></div>`;
+        h += `<div class="scroll"><table class="m"><thead><tr><th class="row"></th>`;
+        for (const g of groups)
+          h += `<th class="grp" colspan="${g.list.length}" data-toggle-type="${esc(g.type)}" title="${esc(g.type)}">${state.openType.has(g.type) ? "▾" : "▸"}${g.list.length > 2 ? ` ${esc(g.type)}` : ""}</th>`;
+        h += `<th></th></tr><tr><th class="row"></th>`;
+        for (const g of groups)
+          g.list.forEach((c, i) => {
+            const lab = c.kind === "type" ? `Σ ${c.type} · ${c.n}` : c.key;
+            h += `<th class="col ${c.kind === "type" ? "agg" : ""} ${i === 0 ? "gs" : ""} ${c.key === state.col ? "hl" : ""}" data-col="${esc(c.key)}"><div class="lab">${esc(lab)}</div></th>`;
+          });
+        h += `<th></th></tr></thead><tbody>`;
+        for (const r of rows) {
+          if (r.kind === "sec") {
+            h += `<tr class="sec"><th class="row">${esc(L("roles")[r.role])}</th><td colspan="${cols.length + 1}"></td></tr>`;
+            continue;
+          }
+          const label =
+            r.kind === "tpl"
+              ? `<span class="tg" data-toggle-tpl="${esc(r.t.id)}">${state.openTpl.has(r.t.id) ? "▾" : "▸"}</span>Σ ${esc(r.t.label)}<span class="sub">${L("routes", r.n)}</span>`
+              : `${esc(r.r.path)}${r.r.alias ? `<span class="sub">${esc(r.r.alias)}</span>` : ""}`;
+          h += `<tr class="${r.role === "build" ? "build" : ""} ${r.key === state.row ? "hl" : ""}"><th class="row ${r.kind}" data-row="${esc(r.key)}">${label}</th>`;
+          for (const g of groups)
+            g.list.forEach((c, i) => {
+              const cell = cellAt(r.key, c.key);
+              let inner = "";
+              if (cell?.single) {
+                const lk = look(cell);
+                inner = glyph(lk.form, lk.cls, undefined, true);
+              } else if (cell?.agg) {
+                const { cls, n } = look(cell);
+                const missed = Object.entries(cell.agg).some(
+                  ([k, v]) => v && formOf(...k.split(":")) === "missed",
+                );
+                inner = `<span class="sum k-${cls}">${n}${missed ? `<b class="warn">!</b>` : ""}</span>`;
+              }
+              h += `<td class="c ${cell?.agg ? "agg" : ""} ${i === 0 ? "gs" : ""} ${c.key === state.col ? "hl" : ""}" data-row="${esc(r.key)}" data-col="${esc(c.key)}">${inner}</td>`;
+            });
+          let mark = "";
+          if (hit) {
+            if (r.kind === "route")
+              mark = hit[r.key]
+                ? `<span class="dot k-${hit[r.key]}"></span>${clsName(hit[r.key])}`
+                : "";
+            else {
+              const rs = crun().routes.filter((x) => x.template === r.t.id);
+              const n = rs.filter((x) => hit[x.id]).length;
+              mark = n ? `${n} / ${rs.length}` : "";
+            }
+          }
+          h += `<td class="mark">${mark}</td></tr>`;
+        }
+        h += `</tbody></table></div>${legend(true, L("coverageNote"))}`;
+        return h;
+      }
+
+      // ---- side panel -------------------------------------------------------------------------------
+      // What the panel shows follows the last thing clicked: a cell shows the intersection, a row
+      // header its route or template, a column header its document or type, the On Publish menu its publish.
+      function side() {
+        const full = state.panel === "full";
+        const tools = `<div class="ptools"><button data-panel="${full ? "side" : "full"}" title="${L(full ? "panelSide" : "panelFull")}">${full ? "⤡" : "⤢"}</button><button data-panel="closed" title="${L("panelClose")}">×</button></div>`;
+        let body;
+        const { focus, row, col } = state;
+        if (focus === "cell" && row && col)
+          body = isTpl(row) || isType(col) ? aggPanel(row, col) : pairPanel(row, col);
+        else if (focus === "row" && row)
+          body = isTpl(row) ? tplPanel(row.slice(9)) : routePanel(row);
+        else if (focus === "col" && col)
+          body = isType(col) ? typePanel(col.slice(5)) : eventPanel(eventById(`predicted:${col}`));
+        else if (focus === "event" && state.event) body = eventPanel(eventById(state.event));
+        else body = overview();
+        return tools + `<div class="pbody">${body}</div>`;
+      }
+
+      function overview() {
+        const worst = Object.entries(arun().impact)
+          .map(([d, x]) => ({
+            d,
+            over: x.hit.filter((h) => !h.rel).length,
+            shows: x.hit.filter((h) => h.rel === "content").length,
+            links: x.hit.filter((h) => h.rel === "link").length,
+          }))
+          .filter((x) => x.over)
+          .sort((p, q) => q.over - p.over)
+          .slice(0, state.panel === "full" ? 30 : 8);
+        return `<h2>${esc(crun().label)}</h2><div class="cnt">${L("routes", crun().routes.length)} · ${L("docs", Object.keys(state.C.documents).length)}</div>
+  <h3>${L("widest")}</h3><ul>${worst.map((x) => `<li><a data-col="${esc(x.d)}" class="mono">${esc(x.d)}</a> <span class="cnt">${L("widestLine", x.over, x.links, x.shows)}</span></li>`).join("")}</ul>
+  <p class="cnt">${L("clickHint")}</p>`;
+      }
+
+      const sortTags = (list) =>
+        [...list].sort((a, b) => CLASSES.indexOf(tag(a).class) - CLASSES.indexOf(tag(b).class));
+      const tagPills = (list) =>
+        list.map((t) => `<span class="pill k-${tag(t).class}">${esc(tagName(t))}</span>`).join("");
+      const cellGlyph = (c) => {
+        const lk = look({ single: c });
+        return glyph(lk.form, lk.cls);
+      };
+      const viaText = (v) =>
+        `${esc(v.from)} → ${esc(v.path ? v.path.replace(/\[\d+\]/g, "[]") : v.at)}${v.label ? ` “${esc(v.label)}”` : ""}${v.scope?.startsWith("section.") ? ` (${esc(v.scope)})` : ""}${v.translationOf ? ` ${L("tipTranslation", esc(v.translationOf))}` : ""}`;
+      const fieldsText = (fields) =>
+        Object.entries(fields)
+          .filter(([k]) => !/(^|\.)_(key|type|ref)$|\[\]\._(key|type)$/.test(k))
+          .map(
+            ([k, v]) =>
+              `<div><span class="cnt">${esc(k)}</span> ${v.map((x) => `<code>${esc(JSON.stringify(x))}</code>`).join(" ")}</div>`,
+          )
+          .join("");
+
+      function eventPanel(ev) {
+        if (!ev) return "";
+        const full = state.panel === "full";
+        const imp = ev.document ? arun().impact[ev.document] : null;
+        const revalidated = crun().routes.filter((r) => arun().routes[r.id].revalidated);
+        const hit = revalidated.filter((r) => r.tags.some((t) => ev.tags.includes(t)));
+        const shared = (r) => sortTags(r.tags.filter((t) => ev.tags.includes(t)));
+        const glyphFor = (r) => {
+          const c = ev.document && arun().cells[r.id][ev.document];
+          return c ? cellGlyph(c) : glyph("over", tag(shared(r).at(-1)).class);
+        };
+        const list = full
+          ? `<table class="pt"><thead><tr><th></th><th>${L("route")}</th><th>${L("sharedTags")}</th><th>${L("via")}</th></tr></thead><tbody>${hit
+              .map((r) => {
+                const c = ev.document && arun().cells[r.id][ev.document];
+                return `<tr><td>${glyphFor(r)}</td><td><a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a></td><td>${tagPills(shared(r))}</td><td class="mono">${(c?.via ?? []).map(viaText).join("<br>")}</td></tr>`;
+              })
+              .join("")}</tbody></table>`
+          : `<ul>${hit.map((r) => `<li>${glyphFor(r)} <a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a></li>`).join("")}</ul>`;
+        return `<h2>${ev.kind === "observed" ? L("observedEvent") : L("predictedPublish")}</h2><div class="mono">${esc(ev.label)}</div>
+  ${ev.document ? `<div class="cnt">${esc(doc(ev.document).type)} · ${esc(doc(ev.document).title)}</div>` : ""}
+  <h3>${L("sends")}</h3>${ev.tags.length ? tagPills(sortTags(ev.tags)) : `<span class="cnt">${L("noInvocation")}</span>`}
+  ${ev.draftTag ? `<p class="cnt">${L("draftNote", esc(ev.draftTag))}</p>` : ""}
+  <h3>${L("invalidates", hit.length, revalidated.length)}</h3>${list}
+  ${imp?.missed.length ? `<h3>${L("showsNot")}</h3><ul>${imp.missed.map((id) => `<li><a data-row="${esc(id)}" class="mono">${esc(id)}</a></li>`).join("")}</ul>` : ""}`;
+      }
+
+      function routePanel(id) {
+        const full = state.panel === "full";
+        const r = route(id);
+        const cells = arun().cells[id];
+        const by = {};
+        for (const t of r.tags) (by[tag(t).class] ??= []).push(t);
+        const shown = Object.entries(cells).filter(([, c]) => c.rel);
+        const over = Object.entries(cells).filter(([, c]) => !c.rel);
+        const item = ([d, c]) =>
+          `<li>${cellGlyph(c)} <a data-col="${esc(d)}" class="mono">${esc(d)}</a></li>`;
+        const shownBlock = full
+          ? `<table class="pt"><thead><tr><th></th><th>${L("document")}</th><th>${L("via")}</th><th>${L("readFields")}</th></tr></thead><tbody>${shown
+              .map(
+                ([d, c]) =>
+                  `<tr><td>${cellGlyph(c)}</td><td><a data-col="${esc(d)}" class="mono">${esc(d)}</a><div class="cnt">${esc(doc(d).type)} · ${esc(doc(d).title)}</div></td><td class="mono">${c.root ? L("tipRoot") : (c.via ?? []).map(viaText).join("<br>")}</td><td class="mono">${r.reads
+                    .filter((x) => x.doc === d)
+                    .map((x) => fieldsText(x.fields))
+                    .join("")}</td></tr>`,
+              )
+              .join("")}</tbody></table>`
+          : `<ul>${shown.map(item).join("")}</ul>`;
+        return `<h2 class="mono">${esc(r.path)}</h2>
+  <div class="cnt">${L("template")}: <span class="mono">${esc(tpl(r.template).label)}</span>${r.alias ? ` · ${L("alias")}: <span class="mono">${esc(r.alias)}</span>` : ""}</div>
+  <div class="cnt">${L("queries")}: ${r.queries.map((q) => `<span class="mono">${esc(q.name)}</span> <code>${esc(JSON.stringify(q.params))}</code>${q.warning ? ` <b>${esc(q.warning)}</b>` : ""}`).join("; ")}</div>
+  <h3>${L("tagsByClass")} · ${r.tags.length}</h3><ul>${[...CLASSES, "unknown"]
+    .filter((c) => by[c])
+    .map(
+      (c) =>
+        `<li><span class="pill k-${c}">${clsName(c)} · ${by[c].length}</span> <span class="cnt">${by[c].map((t) => esc(tag(t).ref)).join(", ")}</span></li>`,
+    )
+    .join("")}</ul>
+  <h3>${L("showsDocs")} · ${shown.length}</h3>${shownBlock}
+  <h3>${L("overDocs")} · ${over.length}</h3><ul>${over.map(item).join("")}</ul>`;
+      }
+
+      // Forms of one route's pairs, counted for a list row.
+      function formCounts(cells, filter = () => true) {
+        const n = { content: 0, link: 0, over: 0, missed: 0 };
+        for (const [d, c] of Object.entries(cells)) if (filter(d)) n[look({ single: c }).form]++;
+        return FORMS.filter((f) => n[f])
+          .map((f) => `<span class="fc">${glyph(f, "none")}${n[f]}</span>`)
+          .join("");
+      }
+
+      function tplPanel(id) {
+        const t = tpl(id);
+        const rs = crun().routes.filter((r) => r.template === id);
+        return `<h2 class="mono">${esc(t.label)}</h2><div class="cnt">${L("role")}: ${esc(L("roles")[t.role])}</div>
+  <div class="cnt">${L("queries")}: <span class="mono">${t.queries.map(esc).join(", ")}</span></div>
+  <h3>${L("routes", rs.length)}</h3><ul>${rs.map((r) => `<li><a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a><span class="grow"></span>${formCounts(arun().cells[r.id])}</li>`).join("")}</ul>`;
+      }
+
+      function typePanel(type) {
+        const ids = Object.keys(state.C.documents)
+          .filter((id) => doc(id).type === type)
+          .sort();
+        const imp = arun().impact;
+        return `<h2 class="mono">${esc(type)}</h2><h3>${L("typeDocs")} · ${ids.length}</h3><ul>${ids.map((id) => `<li><a data-col="${esc(id)}" class="mono">${esc(id)}</a> <span class="cnt">${esc(doc(id).title)}</span><span class="grow"></span><span class="cnt">${L("shownOver", imp[id].hit.filter((h) => h.rel).length, imp[id].hit.filter((h) => !h.rel).length)}</span></li>`).join("")}</ul>`;
+      }
+
+      function pairPanel(rowK, docId) {
+        const full = state.panel === "full";
+        const r = route(rowK);
+        const c = arun().cells[rowK]?.[docId];
+        const relTxt = !c?.rel
+          ? L("relNone")
+          : c.rel === "content"
+            ? L("relContent")
+            : L("relLink");
+        const reads = r.reads.filter((x) => x.doc === docId);
+        return `<h2>${L("pairTitle")}</h2><div><a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a></div><div>× <a data-col="${esc(docId)}" class="mono">${esc(docId)}</a> <span class="cnt">${esc(doc(docId).type)} · ${esc(doc(docId).title)}</span></div>
+  <p class="pl">${c ? cellGlyph(c) : ""}<span>${c ? L("pairSentence", relTxt, c.reach) : relTxt + "."}</span></p>${c && c.cover && c.cover !== c.reach ? `<p class="cnt">${L("alsoOwn", c.cover)}</p>` : ""}
+  ${c?.root ? `<p class="cnt">${L("tipRoot")}</p>` : ""}
+  ${c?.via ? `<h3>${L("via")}</h3><ul>${c.via.map((v) => `<li class="mono">${viaText(v)} <span class="cnt">${esc(v.kind)}</span></li>`).join("")}</ul>` : ""}
+  <h3>${L("sharedTags")}</h3>${c?.shared.length ? `${tagPills(sortTags(c.shared))}<p class="cnt">${L(`mean_${c.reach}`, esc(doc(docId).type))}</p>` : `<span class="cnt">${L("noShared")}</span>`}
+  ${full && reads.length ? `<h3>${L("readFields")}</h3>${reads.map((x) => `<div class="mono cnt" style="margin-top:6px">${x.from ? `${esc(x.from)} → ${esc(x.at)}` : L("tipRoot")}</div><div class="mono">${fieldsText(x.fields) || `<span class="cnt">${L("onlyId")}</span>`}</div>`).join("")}` : ""}`;
+      }
+
+      // A Σ cell: the pairs behind it, one line per route or per document.
+      function aggPanel(rowK, colK) {
+        const cell = cellAt(rowK, colK);
+        const rowName = isTpl(rowK) ? tpl(rowK.slice(9)).label : rowK;
+        const colName = isType(colK) ? colK.slice(5) : colK;
+        const routes = isTpl(rowK)
+          ? crun().routes.filter((r) => r.template === rowK.slice(9))
+          : [route(rowK)];
+        const docs = isType(colK)
+          ? Object.keys(state.C.documents)
+              .filter((id) => doc(id).type === colK.slice(5))
+              .sort()
+          : [colK];
+        let lines = "";
+        if (isTpl(rowK) && !isType(colK))
+          lines = routes
+            .map((r) => {
+              const c = arun().cells[r.id][colK];
+              return c
+                ? `<li>${cellGlyph(c)} <a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a></li>`
+                : "";
+            })
+            .join("");
+        else if (!isTpl(rowK))
+          lines = docs
+            .map((d) => {
+              const c = arun().cells[rowK][d];
+              return c
+                ? `<li>${cellGlyph(c)} <a data-col="${esc(d)}" class="mono">${esc(d)}</a> <span class="cnt">${esc(doc(d).title)}</span></li>`
+                : "";
+            })
+            .join("");
+        else
+          lines = routes
+            .map((r) => {
+              const counts = formCounts(arun().cells[r.id], (d) => docs.includes(d));
+              return counts
+                ? `<li><a data-row="${esc(r.id)}" class="mono">${esc(r.path)}</a><span class="grow"></span>${counts}</li>`
+                : "";
+            })
+            .join("");
+        const total = cell ? Object.values(cell.agg).reduce((a, b) => a + b, 0) : 0;
+        const scope =
+          isTpl(rowK) && !isType(colK)
+            ? L("tipInRoutes", total, routes.length)
+            : !isTpl(rowK)
+              ? L("tipInDocs", total, docs.length)
+              : L("tipPairs", total);
+        return `<h2>Σ ${esc(L("pairTitle"))}</h2><div class="mono">${esc(rowName)}</div><div class="mono">× ${esc(colName)}</div>
+  <p><b>${scope}</b></p>${isTpl(rowK) && !isType(colK) ? `<p class="cnt">${L("tipTemplateHint")}</p>` : ""}
+  <h3>${L("aggBreakdown")}</h3><ul>${
+    cell
+      ? Object.entries(cell.agg)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, n]) => {
+            const [rel, cover] = k.split(":");
+            const f = formOf(rel, cover);
+            return `<li class="nw">${glyph(f, cover)}<span><b>${n}</b> ${esc(L(`f_${f}`))}${cover !== "none" ? ` · <span class="kt k-${cover}">${clsName(cover)}</span>` : ""}</span></li>`;
+          })
+          .join("")
+      : ""
+  }</ul>
+  <h3>${isTpl(rowK) ? L("routesTitle") : L("typeDocs")}</h3><ul>${lines}</ul>`;
+      }
+
+      // ---- interaction --------------------------------------------------------------------------------
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest(
+          "[data-panel],[data-view],[data-toggle-tpl],[data-toggle-type],[data-row],[data-col]",
+        );
+        if (!t) return;
+        if (t.dataset.panel) {
+          const fromFull = state.panel === "full";
+          state.panel = t.dataset.panel;
+          render();
+          // Back from full screen, bring the selected column into view: a type may hold hundreds.
+          if (fromFull)
+            document
+              .querySelector("th.col.hl")
+              ?.scrollIntoView({ inline: "center", block: "nearest" });
+          return;
+        }
+        if (t.dataset.view) {
+          const wasCode = state.view === "code";
+          if (t.dataset.view !== state.view)
+            Object.assign(state, { row: null, col: null, focus: null, event: null });
+          state.view = t.dataset.view;
+          if (wasCode !== (state.view === "code")) fillSelects();
+          return render();
+        }
+        if (t.dataset.toggleTpl) {
+          const s = state.openTpl;
+          s.has(t.dataset.toggleTpl) ? s.delete(t.dataset.toggleTpl) : s.add(t.dataset.toggleTpl);
+          return render();
+        }
+        if (t.dataset.toggleType) {
+          const s = state.openType;
+          s.has(t.dataset.toggleType)
+            ? s.delete(t.dataset.toggleType)
+            : s.add(t.dataset.toggleType);
+          return render();
+        }
+        const row = t.dataset.row,
+          col = t.dataset.col;
+        if (row === undefined && col === undefined) return;
+        const inPanel = !!t.closest("aside");
+        if (t.matches("td.c")) {
+          state.focus = "cell";
+          state.row = row ?? null;
+          state.col = col ?? null;
+        } else if (row !== undefined) {
+          const again = state.focus === "row" && state.row === row && !inPanel;
+          state.focus = again ? null : "row";
+          state.row = again ? null : row;
+          state.col = null;
+          state.event = null;
+        } else {
+          const again = state.focus === "col" && state.col === col && !inPanel;
+          state.focus = again ? null : "col";
+          state.col = again ? null : col;
+          state.row = null;
+          state.event = state.col && !isType(state.col) ? `predicted:${state.col}` : null;
+        }
+        if (!inPanel && state.panel === "closed") state.panel = "side";
+        if (predicting()) {
+          if (!inPanel && state.panel === "closed") state.panel = "side";
+          return render();
+        }
+        if (state.row && !isTpl(state.row) && route(state.row))
+          state.openTpl.add(route(state.row).template);
+        if (state.col && !isType(state.col) && doc(state.col))
+          state.openType.add(doc(state.col).type);
+        $("#event").value = state.event ?? "";
+        render();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.panel === "full") {
+          state.panel = "side";
+          render();
+        }
+      });
+      document.addEventListener("change", (e) => {
+        if (e.target.id === "only") {
+          state.only = e.target.checked;
+          render();
+        }
+      });
+      // A publish chosen in the menu opens full screen; closing the panel keeps it selected.
+      $("#event").addEventListener("change", (e) => {
+        state.event = e.target.value || null;
+        state.focus = state.event ? "event" : null;
+        state.row = null;
+        state.col = state.event ? eventById(state.event).document : null;
+        if (state.col) state.openType.add(doc(state.col).type);
+        if (state.event) state.panel = "full";
+        render();
+      });
+      $("#run").addEventListener("change", (e) => {
+        Object.assign(state, { row: null, col: null, focus: null });
+        if (predicting()) {
+          state.pred = e.target.value;
+          fillSelects();
+          render();
+        } else load(e.target.value);
+      });
+      $("#clear").addEventListener("click", () => {
+        Object.assign(state, { event: null, row: null, col: null, focus: null });
+        $("#event").value = "";
+        render();
+      });
+      $("#theme").addEventListener("click", () => {
+        const cur =
+          document.documentElement.dataset.theme ||
+          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+      });
+
+      const tip = $("#tip");
+      document.addEventListener("mousemove", (e) => {
+        const c = e.target.closest("td.c[data-col], th.col[data-col]");
+        if (!c || !state.A) return (tip.style.display = "none");
+        let html = "";
+        if (predicting()) {
+          if (!c.dataset.row) return (tip.style.display = "none");
+          html = predTip(c.dataset.row.slice(9), c.dataset.col.slice(5));
+        } else {
+          html = cellTip(c.dataset.row, c.dataset.col);
+        }
+        tip.innerHTML = html;
+        tip.style.display = "block";
+        tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+        tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+      });
+
+      // What a cell means, in words: the pair, how the route uses the document and from which part
+      // of which document, and what a publish of the document does to the route.
+      function cellTip(row, col) {
+        const colName = isType(col) ? `Σ ${col.slice(5)}` : col;
+        const rowName = !row ? "" : isTpl(row) ? `Σ ${tpl(row.slice(9)).label}` : row;
+        let h = `<div class="t mono">${esc(rowName)}${row ? " × " : ""}${esc(colName)}</div>`;
+        if (!isType(col))
+          h += `<div class="cnt">${esc(doc(col).type)} · ${esc(doc(col).title)}</div>`;
+        if (!row) return h;
+        const cell = cellAt(row, col);
+        if (!cell) return h + `<p class="cnt">${L("tipNone")}</p>`;
+        if (cell.single) {
+          const c = cell.single,
+            lk = look(cell);
+          h += `<div class="tl">${glyph(lk.form, lk.cls)}<b>${esc(L(`f_${lk.form}`))}</b></div>`;
+          if (c.root) h += `<div class="tx cnt">${L("tipRoot")}</div>`;
+          if (c.via?.length)
+            h +=
+              `<div class="tsec">${L("via")}</div>` +
+              c.via
+                .map(
+                  (v) =>
+                    `<div class="tx mono">· ${esc(v.from)} → ${esc(v.path ? v.path.replace(/\[\d+\]/g, "[]") : v.at)}${v.label ? ` “${esc(v.label)}”` : ""}${v.scope?.startsWith("section.") ? ` <span class="cnt">(${esc(v.scope)})</span>` : ""}${v.translationOf ? ` <span class="cnt">${L("tipTranslation", esc(v.translationOf))}</span>` : ""}</div>`,
+                )
+                .join("");
+          h += `<div class="tsec">${L("tipRefresh")}</div>`;
+          h += c.reach
+            ? `<div class="tl">${tagPills(sortTags(c.shared))}</div><div class="tx">${L(`mean_${c.reach}`, esc(doc(col).type))}</div>${c.cover !== c.reach ? `<div class="tx cnt">${L("alsoOwn", c.cover)}</div>` : ""}`
+            : `<div class="tx"><b>${L("tipNever")}</b></div>`;
+          return h;
+        }
+        const total = Object.values(cell.agg).reduce((a, b) => a + b, 0);
+        let scope = "";
+        if (isTpl(row) && !isType(col))
+          scope = L(
+            "tipInRoutes",
+            total,
+            crun().routes.filter((r) => r.template === row.slice(9)).length,
+          );
+        else if (!isTpl(row) && isType(col))
+          scope = L(
+            "tipInDocs",
+            total,
+            Object.values(state.C.documents).filter((d) => d.type === col.slice(5)).length,
+          );
+        else scope = L("tipPairs", total);
+        h += `<div class="tl"><b>${scope}</b></div>`;
+        if (isTpl(row) && !isType(col)) h += `<div class="tx cnt">${L("tipTemplateHint")}</div>`;
+        h +=
+          `<div class="tsec">${L("aggBreakdown")}</div>` +
+          Object.entries(cell.agg)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, n]) => {
+              const [rel, cover] = k.split(":");
+              const f = formOf(rel, cover);
+              return `<div class="tl">${glyph(f, cover)}<b>${n}</b> ${esc(L(`f_${f}`))}${cover !== "none" ? ` · <span class="kt k-${cover}">${clsName(cover)}</span>` : ""}</div>`;
+            })
+            .join("");
+        return h;
+      }
+
+      // ---- the prediction, from the code alone ----------------------------------------------------------
+
+      // A level that is not allowed yet, or allowed with nothing collected for it yet: said quietly.
+      function lockedView(lvl) {
+        const ok = allowed(lvl);
+        return `<div class="calm">
+    <p>${ok ? L("lvlNoData", L(`lvl_${lvl}`)) : L("lvlLocked", L(`lvl_${lvl}`))}</p>
+    <p>${L("lvlGives")} ${L(`lvl_${lvl}_gives`)}.</p>
+    <p>${L("lvlTouches")} ${L(`lvl_${lvl}_touches`)}.</p>
+    <p>${ok ? L(`lvl_${lvl}_run`) : L("lvlHowTo", lvl)}</p>
+  </div>`;
+      }
+
+      function predictionView() {
+        const P = currentPrediction();
+        if (!P) return `<div class="empty">${L("noPrediction")}</div>`;
+        const types = P.types.filter((t) => Object.values(P.cells).some((row) => row[t]));
+        let h = `<div class="bar"><span class="cnt">${L("predictionNote")}</span></div>`;
+        h += `<div class="scroll"><table class="m"><thead><tr><th class="row"></th>${types.map((t, i) => `<th class="col ${i === 0 ? "gs" : ""} ${state.col === `type:${t}` ? "hl" : ""}" data-col="type:${esc(t)}"><div class="lab">${esc(t)}</div></th>`).join("")}</tr></thead><tbody>`;
+        for (const role of ["page", "list", "build"]) {
+          const tpls = P.templates.filter((t) => t.role === role);
+          if (!tpls.length) continue;
+          h += `<tr class="sec"><th class="row">${esc(L("roles")[role])}</th><td colspan="${types.length}"></td></tr>`;
+          for (const t of tpls) {
+            const key = `template:${t.id}`;
+            h += `<tr class="${role === "build" ? "build" : ""} ${state.row === key ? "hl" : ""}"><th class="row tpl" data-row="${esc(key)}">${esc(t.label)}</th>`;
+            types.forEach((ty, i) => {
+              const c = P.cells[t.id]?.[ty];
+              const lk = c && look({ single: c });
+              h += `<td class="c ${i === 0 ? "gs" : ""} ${state.col === `type:${ty}` ? "hl" : ""}" data-row="${esc(key)}" data-col="type:${esc(ty)}">${lk ? glyph(lk.form, lk.cls, undefined, true) : ""}</td>`;
+            });
+            h += `</tr>`;
+          }
+        }
+        return h + `</tbody></table></div>${legend(true, L("predictionHow"))}`;
+      }
+
+      const depLine = (d) =>
+        `<li class="nw"><span class="pill k-${d.class === "none" ? "none" : d.class}">${esc(d.class === "any" ? "all" : d.class)}</span><span><span class="cnt">${esc(d.use ?? "")} · ${esc(d.query)}</span><br>${esc(d.origin ?? "")}${d.rule ? ` <span class="cnt">(${esc(d.rule)})</span>` : ""}</span></li>`;
+
+      function predTip(tpl, type) {
+        const P = currentPrediction();
+        const c = P.cells[tpl]?.[type];
+        const label = P.templates.find((t) => t.id === tpl)?.label ?? tpl;
+        let h = `<div class="t mono">${esc(label)} × ${esc(type)}</div>`;
+        if (!c) return h + `<p class="cnt">${L("tipNone")}</p>`;
+        const lk = look({ single: c });
+        h += `<div class="tl">${glyph(lk.form, lk.cls)}<b>${esc(L(`f_${lk.form}`))}</b></div>`;
+        if (c.reach) h += `<div class="tx">${L(`mean_${c.reach}`, esc(type))}</div>`;
+        h +=
+          `<div class="tsec">${L("predWhy")}</div>` +
+          c.deps
+            .map(
+              (d) =>
+                `<div class="tx"><span class="kt k-${d.class}">${esc(d.class === "any" ? "all" : d.class)}</span> ${esc(d.origin ?? "")}</div>`,
+            )
+            .join("");
+        return h;
+      }
+
+      function predSide() {
+        const full = state.panel === "full";
+        const tools = `<div class="ptools"><button data-panel="${full ? "side" : "full"}">${full ? "⤡" : "⤢"}</button><button data-panel="closed">×</button></div>`;
+        const P = currentPrediction();
+        let body = "";
+        if (!P) body = `<p class="cnt">${L("noPrediction")}</p>`;
+        else if (state.focus === "cell" && state.row && state.col) {
+          const tpl = state.row.slice(9),
+            type = state.col.slice(5);
+          const c = P.cells[tpl]?.[type];
+          const label = P.templates.find((t) => t.id === tpl)?.label ?? tpl;
+          body = `<h2>${L("pairTitle")} · ${L("mode_predicted")}</h2><div class="mono">${esc(label)}</div><div class="mono">× ${esc(type)}</div>`;
+          if (c) {
+            const lk = look({ single: c });
+            body += `<p class="pl">${glyph(lk.form, lk.cls)}<span>${esc(L(`f_${lk.form}`))}${c.reach ? ` — ${L(`mean_${c.reach}`, esc(type))}` : ""}</span></p>${c.cover && c.cover !== c.reach ? `<p class="cnt">${L("alsoOwn", c.cover)}</p>` : ""}<h3>${L("predWhy")}</h3><ul>${c.deps.map(depLine).join("")}</ul>`;
+          } else body += `<p class="cnt">${L("tipNone")}</p>`;
+        } else if (state.focus === "row" && state.row) {
+          const tpl = state.row.slice(9);
+          const t = P.templates.find((x) => x.id === tpl);
+          const deps = Object.values(P.cells[tpl] ?? {}).flatMap((c) => c.deps);
+          const uniq = [...new Map(deps.map((d) => [d.query + d.origin + d.class, d])).values()];
+          body = `<h2 class="mono">${esc(t?.label ?? tpl)}</h2><div class="cnt">${L("role")}: ${esc(L("roles")[t?.role] ?? "")}${t?.route ? ` · <span class="mono">${esc(t.route)}</span>` : ""}</div><h3>${L("predDeps")} · ${uniq.length}</h3><ul>${uniq.map(depLine).join("")}</ul>`;
+        } else if (state.focus === "col" && state.col) {
+          const type = state.col.slice(5);
+          body = `<h2 class="mono">${esc(type)}</h2><h3>${L("predPublish")}</h3><ul>${P.templates
+            .map((t) => {
+              const c = P.cells[t.id]?.[type];
+              if (!c) return "";
+              const lk = look({ single: c });
+              return `<li>${glyph(lk.form, lk.cls)} <a data-row="template:${esc(t.id)}" class="mono">${esc(t.label)}</a> <span class="cnt">${c.reach ? esc(clsName(c.reach)) : "!"}</span></li>`;
+            })
+            .join("")}</ul>`;
+        } else {
+          const broad = P.templates
+            .filter((t) => t.role !== "build")
+            .flatMap((t) =>
+              Object.entries(P.cells[t.id] ?? {})
+                .filter(([, c]) => c.reach === "type" || c.reach === "any")
+                .map(([ty, c]) => ({ t, ty, c })),
+            );
+          body = `<h2>${L("mode_predicted")}</h2><p class="cnt">${L("predictionNote")}</p>
+      ${P.risks.length ? `<h3>${L("predRisks")}</h3><ul>${P.risks.map((r) => `<li class="mono">${esc(r.template)} × ${esc(r.type)}</li>`).join("")}</ul>` : ""}
+      <h3>${L("predBroad")} · ${broad.length}</h3><ul>${broad.map(({ t, ty, c }) => `<li class="nw">${glyph(look({ single: c }).form, c.reach)} <span class="mono">${esc(t.label)} × ${esc(ty)}</span></li>`).join("")}</ul>`;
+        }
+        return tools + `<div class="pbody">${body}</div>`;
+      }
+
+      // ---- load ---------------------------------------------------------------------------------------
+      function fillSelects() {
+        const C = state.C,
+          A = state.A;
+        if (state.view === "code") {
+          const preds = A.predictions ?? {};
+          const runsOf = (key) =>
+            (A.runs ?? [])
+              .filter((r) => r.prediction === key)
+              .map((r) => C?.runs.find((x) => x.id === r.id)?.label ?? r.id);
+          $("#run").innerHTML = Object.keys(preds)
+            .map((k) => `<option value="${esc(k)}">${esc(runsOf(k).join(", ") || k)}</option>`)
+            .join("");
+          $("#run").value = currentPrediction()?.source ?? "";
+        }
+        if (!C || state.view === "code") {
+          $("#meta").textContent =
+            `${L("predictionMeta")} · ${L("built")} ${new Date(A.generatedAt).toLocaleString("en")}`;
+          return;
+        }
+        $("#meta").textContent =
+          `${crun()?.name ?? C.target.name} · ${C.target.project}/${C.target.dataset} · ${C.target.perspective} · ${L("built")} ${new Date(A.generatedAt).toLocaleString("en")}`;
+        $("#run").innerHTML = C.runs
+          .map((r) => `<option value="${esc(r.id)}">${esc(r.label)}</option>`)
+          .join("");
+        $("#run").value = state.run;
+        const obs = A.events.filter((e) => e.kind === "observed");
+        const byType = new Map();
+        for (const e of A.events.filter((e) => e.kind === "predicted")) {
+          const t = doc(e.document).type;
+          if (!byType.has(t)) byType.set(t, []);
+          byType.get(t).push(e);
+        }
+        $("#event").innerHTML =
+          `<option value="">${L("none")}</option>` +
+          (obs.length
+            ? `<optgroup label="observed">${obs.map((e) => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join("")}</optgroup>`
+            : "") +
+          [...byType]
+            .map(
+              ([t, list]) =>
+                `<optgroup label="${esc(t)}">${list.map((e) => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join("")}</optgroup>`,
+            )
+            .join("");
+        $("#event").value = state.event ?? "";
+      }
+      const optional = (r) => (r.ok ? r.json() : null);
+      // The server hands out one run at a time: its files, and the others by id and label.
+      function load(run) {
+        const q = run ? `?run=${encodeURIComponent(run)}` : "";
+        return Promise.all([
+          fetch("permissions.json").then(optional),
+          fetch(`collected.json${q}`).then(optional),
+          fetch(`analysis.json${q}`).then((r) => {
+            if (!r.ok) throw new Error("analysis.json is missing: run analyze.mjs");
+            return r.json();
+          }),
+        ])
+          .then(([P, C, A]) => {
+            state.C = C;
+            state.A = A;
+            // An older server has no /permissions.json: the data on disk shows what was allowed.
+            state.P = P ?? { level: C ? "fetch" : "code" };
+            const loaded = C?.runs.find((r) => r.routes);
+            if (loaded) state.run = loaded.id;
+            if (!LEVELS.includes(state.view))
+              state.view = [...LEVELS].reverse().find((l) => allowed(l) && hasData(l)) ?? "code";
+            fillSelects();
+            render();
+          })
+          .catch((err) => {
+            $("#stage").innerHTML = `<div class="empty">${L("loadFail")} ${esc(err.message)}</div>`;
+          });
+      }
+      load(state.run);
+    </script>
+  </body>
+</html>
