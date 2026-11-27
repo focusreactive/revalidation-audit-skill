@@ -55,6 +55,14 @@ and `next-sanity`.
 
 ## Use
 
+In a Claude Code session started inside the project:
+
+```
+/revalidation-audit
+```
+
+If the skill is installed globally, from anywhere:
+
 ```
 /revalidation-audit [path to the project]
 ```

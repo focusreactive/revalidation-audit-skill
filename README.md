@@ -25,8 +25,9 @@ npx skills add focusreactive/revalidation-audit-skill            # this project
 npx skills add focusreactive/revalidation-audit-skill --global   # all projects
 ```
 
-Then run `/revalidation-audit [path to the project]`. What it does, how to read the table and
-the access levels: [`skills/revalidation-audit/README.md`](skills/revalidation-audit/README.md).
+Then, in a Claude Code session, run `/revalidation-audit` inside the project, or
+`/revalidation-audit [path to the project]` if the skill is installed globally. What it does,
+how to read the table and the access levels: [`skills/revalidation-audit/README.md`](skills/revalidation-audit/README.md).
 
 ## Read more
 
