@@ -127,7 +127,7 @@ its collected file or its routes file is newer than its analysis (`--all` forces
   "predictions": { "routes.json": { "source": "routes.json", "…": "as prediction" } },   // one per routes file
   "prediction": {                          // the one of routes.json; template × document type
     "templates": [ { "id", "label", "role", "route" } ], "types": ["page"],
-    "cells": { "page": { "header": { "rel": "content|link|null", "reach": "…|null", "cover": "…|null", "deps": [ { "query", "class", "use", "origin", "rule" } ] } } },
+    "cells": { "page": { "header": { "rel": "content|link|null", "reach": "…|null", "cover": "…|null", "deps": [ { "query", "class", "use", "origin", "rule", "own": "only when class is any because of its query" } ] } } },
     "risks": [ { "template", "type", "deps": ["origin"] } ]
   },
   "runs": [ {

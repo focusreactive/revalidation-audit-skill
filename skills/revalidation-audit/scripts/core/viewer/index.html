@@ -842,6 +842,7 @@
         predRisks: "Never refreshed (predicted)",
         predBroad: "Broad: type or all",
         noPrediction: "routes.json has no predicted tags yet.",
+        depOwn: (c) => `its own ${c} tag once the query has nothing that makes it all`,
         alsoOwn: (c) =>
           `It also shares the document's own ${c} tag, so it would stay covered, precisely, if the broader tag went away.`,
         panelFull: "Full screen",
@@ -1605,7 +1606,7 @@
       }
 
       const depLine = (d) =>
-        `<li class="nw"><span class="pill k-${d.class === "none" ? "none" : d.class}">${esc(d.class === "any" ? "all" : d.class)}</span><span><span class="cnt">${esc(d.use ?? "")} · ${esc(d.query)}</span><br>${esc(d.origin ?? "")}${d.rule ? ` <span class="cnt">(${esc(d.rule)})</span>` : ""}</span></li>`;
+        `<li class="nw"><span class="pill k-${d.class === "none" ? "none" : d.class}">${esc(d.class === "any" ? "all" : d.class)}</span><span><span class="cnt">${esc(d.use ?? "")} · ${esc(d.query)}</span><br>${esc(d.origin ?? "")}${d.rule ? ` <span class="cnt">(${esc(d.rule)})</span>` : ""}${d.own ? `<br><span class="cnt">${esc(L("depOwn", d.own))}</span>` : ""}</span></li>`;
 
       function predTip(tpl, type) {
         const P = currentPrediction();
@@ -1621,7 +1622,7 @@
           c.deps
             .map(
               (d) =>
-                `<div class="tx"><span class="kt k-${d.class}">${esc(d.class === "any" ? "all" : d.class)}</span> ${esc(d.origin ?? "")}</div>`,
+                `<div class="tx"><span class="kt k-${d.class}">${esc(d.class === "any" ? "all" : d.class)}</span> ${esc(d.origin ?? "")}${d.own ? ` <span class="cnt">(${esc(L("depOwn", d.own))})</span>` : ""}</div>`,
             )
             .join("");
         return h;

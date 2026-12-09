@@ -39,6 +39,17 @@ const USES = ["content", "link", "filter"];
 // template and one type: the tags that reach a T publish are its "any" dependencies, its
 // type dependencies on T, and its document or slug dependencies on T (only for the documents
 // it actually points at). The broadest of them is what the template reacts to.
+// A response that carries "any" carries it alone (sync-tags rules 6 and 9): in a query with an
+// "any" dependency every other tagged dependency is "any" too, and `own` keeps the class its
+// fragment gets once the cause of "any" is fixed.
+const depsOf = (q) => {
+  const all = (q.predicted ?? []).some((d) => d.class === "any");
+  return (q.predicted ?? []).map((d) =>
+    all && d.class !== "any" && CLASSES.includes(d.class)
+      ? { ...d, class: "any", own: d.class, query: q.name }
+      : { ...d, query: q.name },
+  );
+};
 function predict(spec) {
   const types =
     spec.documentTypes ??
@@ -54,13 +65,16 @@ function predict(spec) {
   const cells = {};
   const risks = [];
   for (const tpl of spec.templates) {
-    const deps = tpl.queries.flatMap((q) =>
-      (q.predicted ?? []).map((d) => ({ ...d, query: q.name })),
-    );
+    const deps = tpl.queries.flatMap(depsOf);
     const row = {};
     for (const type of types) {
+      // "any" reaches every type; a dependency made "any" by its query stays with its own types,
+      // since the query's own "any" dependency already reaches the rest.
       const mine = deps.filter(
-        (d) => d.class === "any" || (d.types ?? []).includes(type) || (d.types ?? []).includes("*"),
+        (d) =>
+          (d.class === "any" && !d.own) ||
+          (d.types ?? []).includes(type) ||
+          (d.types ?? []).includes("*"),
       );
       if (!mine.length) continue;
       const tagging = mine.filter((d) => CLASSES.includes(d.class));
@@ -71,7 +85,8 @@ function predict(spec) {
         (d) => (d.types ?? []).includes(type) && (d.use === "content" || d.use === "link"),
       );
       const rel = USES.slice(0, 2).find((u) => shown.some((d) => d.use === u)) ?? null;
-      // A dependency the query gets no tag for, with nothing broader covering the type.
+      // A dependency that reaches the route with no tag at all (predict.md, "none"), with
+      // nothing broader covering the type.
       const lost = mine.filter((d) => d.class === "none");
       const missed =
         lost.length > 0 && !tagging.some((d) => d.class === "type" || d.class === "any");
