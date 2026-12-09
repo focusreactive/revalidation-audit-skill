@@ -27,7 +27,7 @@ npx skills add focusreactive/revalidation-audit-skill --global   # all projects
 
 Then, in a Claude Code session, run `/revalidation-audit` inside the project, or
 `/revalidation-audit [path to the project]` if the skill is installed globally. What it does,
-how to read the table and the access levels: [`skills/revalidation-audit/README.md`](skills/revalidation-audit/README.md).
+how to read the table and the access levels: [`skills/revalidation-audit/README.md`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/skills/revalidation-audit/README.md).
 
 ## Read more
 
@@ -37,9 +37,9 @@ How sync tags work, how GROQ query shapes change them, and the pitfalls found on
 ## Development
 
 The repository root is the plugin and its own marketplace (`.claude-plugin/`); the skill is
-`skills/revalidation-audit/`. How to work on it: [`CLAUDE.md`](CLAUDE.md). Tests:
+`skills/revalidation-audit/`. How to work on it: [`CLAUDE.md`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/CLAUDE.md). Tests:
 `node --test`.
 
 ## License
 
-MIT, FocusReactive. See [`LICENSE`](LICENSE).
+MIT, FocusReactive. See [`LICENSE`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/LICENSE).
