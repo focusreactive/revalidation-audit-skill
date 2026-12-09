@@ -7,7 +7,7 @@ content is never refreshed.
 About the skill:
 [Revalidation Audit Skill: Fix Sanity Revalidation in Next.js](https://focusreactive.com/blog/nextjs-sanity-sync-tag-map/).
 
-![The coverage table: routes against documents, coloured by the tag through which a publish reaches the route](skills/revalidation-audit/docs/coverage-table.png)
+![The coverage table: routes against documents, coloured by the tag through which a publish reaches the route](https://raw.githubusercontent.com/focusreactive/revalidation-audit-skill/main/skills/revalidation-audit/docs/coverage-table.png)
 
 ## Install
 
