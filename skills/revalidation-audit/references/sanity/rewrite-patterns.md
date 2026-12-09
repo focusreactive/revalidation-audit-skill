@@ -18,15 +18,33 @@ differential check before relying on it.
 - After: reach the version by dereference from the metadata document, so the selector is an
   `_id` read from data: document tags for the versions, plus the `translation.metadata` type
   tag from the metadata lookup.
-- Drop `_type` from a correlated lookup only with care: with nothing selective left next to
-  the correlation, the scan gets no tag at all and the result can go stale (`sync-tags.md`,
-  rule 4). Measure.
+- Keep `_type` in a correlated lookup: with nothing selective left next to the correlation,
+  the filter has neither a selector nor `_type`, and the whole response carries only "any"
+  (`sync-tags.md`, rules 4 and 6).
 
-## An unselective scan next to anything selective
+## A filter with neither a selector nor `_type`
 
-- Before: `{"items": *[defined(featured)], "settings": *[_id == "settings"][0]}` — the
-  `items` scan is covered by nothing.
-- After: `*[_type in ["article", "page"] && defined(featured)]` — one type tag per listed type.
+- Before: `{"items": *[defined(featured)], "settings": *[_id == "settings"][0]}`, or a reverse
+  lookup `*[_id == $id][0]{ name, "posts": *[references(^._id)]{title} }` — the whole response
+  carries only "any": every publish in the dataset reaches the route, and the other parts'
+  own tags (here the settings or the author document tag) are not in it.
+- After: `_type` on that filter, `*[_type in ["article", "page"] && defined(featured)]` or
+  `*[_type == "post" && references(^._id)]` — one type tag per listed type, and the other
+  parts keep their own tags.
+- Not equivalent when a document of a type not listed matched before: list every type the
+  filter can match, from the schema and the data.
+
+## Empty-slug check in a lookup by slug
+
+- Before: `*[_type == "page" && (slug.current == $slug || !defined(slug.current))][0]` — the
+  `||` has an operand that is not a selector, so the lookup gets the `page` type tag
+  (`sync-tags.md`, rule 12).
+- After: the document without a slug (usually the home page) looked up on its own, by `_id`
+  or by its own query on its route, and `*[_type == "page" && slug.current == $slug][0]`
+  everywhere else — the slug tag.
+- Not equivalent when the app relies on the fallback for a slug that matches nothing: then
+  the route showed the slugless document under any unknown URL. Check what the app does with
+  "not found" before splitting.
 
 ## One query for every route
 

@@ -7,8 +7,9 @@ description: Audit and fix how a Next.js site on a headless CMS (Sanity today) r
 
 You audit one project: a Next.js app that reads content from Sanity and revalidates its
 cache with the sync tags of the responses. You measure which routes each publish marks
-stale, explain every broad or missing relation by the query shape behind it, recommend fixes,
-and, when the person asks, apply them one query at a time with proof that nothing broke.
+stale, explain every broad or missing relation by the query shape or fetch behind it,
+recommend fixes, and, when the person asks, apply them one query at a time with proof that
+nothing broke.
 
 Everything Sanity-specific is in `references/sanity/` and `scripts/sanity/`. Read those when
 the project uses `next-sanity`; other CMSs would get their own folders. Paths of references,
@@ -91,10 +92,11 @@ a one-off check), put it in `<artifacts>/tools/`, never in this skill's folder.
 1. **Audit from the code** (level `code`, always). Nothing is run against the dataset, and
    nothing is missing for that: tag classes follow the measured rules, so you predict them.
    - Find the Next.js version and whether Cache Components are on; how content is fetched
-     (`defineLive`, `sanityFetch`, a fetch wrapper) and how responses become cache tags; what
-     revalidates (a Sync Tag Invalidate Function, a webhook route, `<SanityLive>`); every route
-     of the app tree, its role, every query it runs and where its params come from
-     (`references/nextjs/routes.md`).
+     (`defineLive`, `sanityFetch`, a fetch wrapper) and how responses become cache tags; any
+     content read outside that fetch (a plain `client.fetch`, a build-time import), which no
+     publish refreshes; what revalidates (a Sync Tag Invalidate Function, a webhook route,
+     `<SanityLive>`); every route of the app tree, its role, every query it runs and where
+     its params come from (`references/nextjs/routes.md`).
    - Find the Sanity API version the deployed app sends: the client config, env files in the
      repository, the hosting project's env if the person can show it, or ask. It goes into
      `fetch.apiVersion`, and the report says where it came from. Without it the scripts

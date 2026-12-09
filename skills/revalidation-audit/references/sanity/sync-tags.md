@@ -1,9 +1,11 @@
 # Sync tags: what Sanity tags, measured
 
 Sanity does not document how it chooses the `syncTags` of a response. Everything here was
-measured on a test dataset with Query API `v2026-10-22`, perspective `published`, in
-October 2026. Treat it as observed behaviour at that date; when a measurement on the audited
-project disagrees, the measurement wins, and say so in the report.
+measured on a test dataset. The tag classes and rules 1–9 and 12 were last measured on
+2026-12-09 with Query API `v2026-11-02` and `v2026-11-25`, perspectives `published` and
+`drafts`; rules 10 and 11 say when they were measured. Treat it as observed behaviour at that date;
+when a measurement on the audited project disagrees, the measurement wins, and say so in the
+report.
 
 ## Tag classes
 
@@ -14,7 +16,7 @@ A response carries opaque tags `s1:xxxxxx`. Each stands for one of:
 | document | one document `_id`                           | `_id == X`, `_id in [...]`, `_id in ^.arr`, `->` dereference (the id read from the data) |
 | slug     | one value at a path ending in `slug.current` | `slug.current == V`, any type, any nesting                                               |
 | type     | every document of one `_type`                | `_type == T` in a filter with no narrower selector                                       |
-| any      | every document                               | a filter with no selector at all, when nothing else in the query has one                 |
+| any      | every document                               | any filter in the query with no selector and no `_type`; the response then has it alone  |
 
 The audit finds out what each tag stands for with probe queries (`collect.mjs`), never by
 guessing.
@@ -25,8 +27,8 @@ guessing.
    document X. Adding `_type` next to `_id` widens nothing.
 2. **The selector is the field name, not its type.** `slug.current == V` gets the slug tag.
    A field of the `slug` type under any other name (`pathname.current`, `path.current`) is not
-   a selector: with `_type` in the filter the response gets the type tag, without it "any".
-   So a lookup by URL is only narrow when the URL key lives in a field named `slug`.
+   a selector: with `_type` in the filter the response gets the type tag, without it "any"
+   (rule 6). So a lookup by URL is only narrow when the URL key lives in a field named `slug`.
 3. **Tags come from the filter as executed, not from the result.** An `_id` that matches
    nothing still gets its tag, so a cached "not found" is invalidated when that document
    appears. A dereference gets the tag of whatever document the data points to.
@@ -35,14 +37,30 @@ guessing.
    lookup `_id in *[_type == "translation.metadata" && references(^.^.ref._ref)][0].translations[].value._ref`.
    Whatever else is in the filter decides: `_type == T` next to it gives the type tag (the
    usual case, so such lookups are broad), `_id in [literal]` gives document tags, nothing
-   gives no tag at all. An uncorrelated id list, `_id in *[_id == "x"].refs[]`, stays narrow
-   (one document tag per id); so does `^` inside a projection (`*[_id == ^.ref]`).
-5. **`references()` is not a selector.**
-6. **The "any" tag is a fallback for the whole query, not per scan.** It is added only when
-   the query produced no other tag. One selector anywhere (a sibling field, a projection, a
-   `->`) suppresses it, and every unselective scan in that query is then covered by nothing:
-   its result can change with no event reaching it. `_type == T` (or `_type in [...]`) on such
-   a scan restores coverage.
+   leaves a filter with no selector and no `_type` (rule 6). An uncorrelated id list,
+   `_id in *[_id == "x"].refs[]`, stays narrow (one document tag per id); so does `^` inside
+   a projection (`*[_id == ^.ref]`).
+5. **`references()` is not a selector.** Nor is a condition on a subquery's result:
+   in `*[count(*[_id == "a" && relatedId == ^._id]) > 0]` the `_id` selects for the inner
+   filter only, and the outer filter has no selector. With `_type == T` on the outer filter
+   the response carries the inner document tag and the type tag.
+6. **A filter with no selector and no `_type` gives the whole response the "any" tag
+   alone.** One such filter anywhere in the query (the outer filter, a sibling field, a
+   subquery in a projection, a correlated subquery such as `*[references(^._id)]` or
+   `*[lang == ^.lang]`) and the response carries only "any": the document, slug and type
+   tags of every other part, `->` dereferences included, are not in it. Measured:
+   - `{"a": *[_id == "x"][0], "posts": *[references("x")]{_id}}` → "any" only;
+   - `*[_type == "author" && slug.current == $slug][0]{ name, "posts": *[references(^._id)]{title} }`
+     → "any" only;
+   - `*[_id == "c"][0]{"articles": *[references(^._id)]}` → "any" only;
+   - `*[count(*[_id == "a" && relatedId == ^._id]) > 0]` → "any" only;
+   - `*[defined(author)]{_id, "a": author->name}` → "any" only.
+
+   So every publish in the dataset invalidates such a route: the query is over-broad, not
+   stale. `_type == T` (or `_type in [...]`) on that filter gives it the type tag instead, and
+   the other parts keep their own tags:
+   `*[_id == $id][0]{ name, "posts": *[_type == "post" && references(^._id)]{_id} }` gives
+   the author's document tag and the `post` type tag.
 7. **Tags are per document, not per field.** A query that reads only the `pathname` of a
    dereferenced page and one that reads its body carry the same document tag.
 8. **Every branch of `coalesce()` is tagged, the one that won or not.** In
@@ -70,6 +88,11 @@ guessing.
     run. Measured November 2026 at API `v2025-02-19`, perspective `published`.
 11. **A computed `_id` is a selector.** `_id == "header-" + $language` gets the document tag
     of the id it evaluates to, like a literal. Measured as rule 10.
+12. **`||` is a selector only when every operand is one.** `_id == A || _id == B` gets both
+    document tags. An operand that is not a selector, such as the empty-slug check in
+    `*[_type == "page" && (slug.current == $slug || !defined(slug.current))][0]`, leaves the
+    `||` with no selector: `_type == T` next to it gives the type tag (`page` here), and
+    without `_type` the whole response gets "any" (rule 6). Measured with rules 1–9.
 
 ## What a publish sends
 

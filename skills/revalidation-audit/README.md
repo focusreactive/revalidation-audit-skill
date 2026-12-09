@@ -8,9 +8,9 @@ About the skill:
 
 `next-sanity` tags each cached response with the sync tags Sanity returns. A publish clears
 every cache entry that shares a tag with it. The query shape decides which tags a query gets.
-One wrong shape can make a single publish re-render the whole site, and another can leave
-content that no publish ever refreshes. The skill finds both, and shows the query fragment
-that causes each one.
+One filter without a selector can make a single publish re-render the whole site, and content
+read outside the tagged fetch is refreshed by no publish. The skill finds both, and shows the
+query fragment or the fetch that causes each one.
 
 ![The coverage table: routes against documents, coloured by the tag through which a publish reaches the route](docs/coverage-table.png)
 

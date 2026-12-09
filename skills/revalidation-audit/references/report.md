@@ -9,8 +9,9 @@ For the person who owns the site: plain words, numbers from the files, no tag ha
    predicted is labelled so. A report at level `code` is
    a full report by template and type; it says what `fetch` would add.
 3. **Findings, worst first.**
-   - `!` relations: content shown and never refreshed. Each with route, document, the query
-     shape that loses the tag.
+   - `!` relations: content shown and never refreshed. Each with route, document, and what
+     loses the tag: a read outside the tagged fetch, or a measured response that disagrees
+     with `sanity/sync-tags.md`.
    - Broad templates: which template carries which type or "all" tag, from which part of
      which query, and how many routes and publishes that affects.
    - Widest publishes: documents whose publish reaches many routes that do not show them.
