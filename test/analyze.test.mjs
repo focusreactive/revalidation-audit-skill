@@ -140,6 +140,88 @@ test("compare shows the documents whose reach changed", () => {
   assert.deepEqual([c.routeStats.before.carrying.type, c.routeStats.after.carrying.type], [1, 0]);
 });
 
+// The prediction from the agent's annotations, for the measured shapes of sync-tags.md rules 4,
+// 5, 6 and 12: each template is one query, annotated per fragment as predict.md says.
+function predictionOf(templates) {
+  const dir = mkdtempSync(join(tmpdir(), "revalidation-audit-test-"));
+  writeFileSync(join(dir, "routes.json"), JSON.stringify({
+    name: "shapes", documentTypes: ["author", "post", "page", "settings"],
+    templates: templates.map(([id, groq, predicted]) => ({ id, role: "page", queries: [{ name: id, groq, predicted }] })),
+  }));
+  node("analyze.mjs", dir);
+  return json(dir, "analysis.json").prediction;
+}
+const dep = (types, cls, use, origin, rule) => ({ types, class: cls, use, origin, rule });
+const reachCover = (p, tpl) => Object.fromEntries(Object.entries(p.cells[tpl]).map(([type, c]) => [type, [c.reach, c.cover]]));
+
+test("a filter with neither a selector nor _type makes its whole query any (rule 6)", () => {
+  const p = predictionOf([
+    ["sibling", '{"a": *[_id == "settings"][0], "posts": *[references("settings")]{_id}}', [
+      dep(["settings"], "document", "content", '*[_id == "settings"]', "sync-tags 1"),
+      dep(["post"], "any", "content", '*[references("settings")]: no selector, no _type', "sync-tags 6"),
+    ]],
+    ["reverse", '*[_type == "author" && slug.current == $slug][0]{ name, "posts": *[references(^._id)]{title} }', [
+      dep(["author"], "slug", "content", "slug.current == $slug", "sync-tags 1"),
+      dep(["post"], "any", "content", "*[references(^._id)]: no selector, no _type", "sync-tags 6"),
+    ]],
+    ["deref", '*[defined(author)]{_id, "a": author->name}', [
+      dep(["post"], "any", "content", "*[defined(author)]: no selector, no _type", "sync-tags 6"),
+      dep(["author"], "document", "content", "author->", "dereference"),
+    ]],
+  ]);
+  // Every type is reached through "any", and no part keeps a narrower cover.
+  for (const tpl of ["sibling", "reverse", "deref"])
+    for (const [type, [reach, cover]] of Object.entries(reachCover(p, tpl)))
+      assert.deepEqual([reach, cover], ["any", "any"], `${tpl} × ${type}`);
+  // The fragment's own class is kept, as what adding _type restores, and only on its own types.
+  const own = p.cells.reverse.author.deps.find((d) => d.origin === "slug.current == $slug");
+  assert.deepEqual([own.class, own.own], ["any", "slug"]);
+  assert.equal(p.cells.reverse.settings.deps.some((d) => d.own), false);
+  assert.deepEqual(p.risks, []);
+});
+
+test("_type on that filter gives the type tag and the other parts keep theirs (rule 6)", () => {
+  const p = predictionOf([
+    ["reverse", '*[_id == $id][0]{ name, "posts": *[_type == "post" && references(^._id)]{_id} }', [
+      dep(["author"], "document", "content", "_id == $id", "sync-tags 1"),
+      dep(["post"], "type", "content", '*[_type == "post" && references(^._id)]', "sync-tags 5"),
+    ]],
+  ]);
+  assert.deepEqual(reachCover(p, "reverse"), { author: ["document", "document"], post: ["type", "type"] });
+});
+
+test("the empty-slug check gets the type tag (rule 12)", () => {
+  const p = predictionOf([
+    ["page", '*[_type == "page" && (slug.current == $slug || !defined(slug.current))][0]', [
+      dep(["page"], "type", "content", "slug.current == $slug || !defined(slug.current): an operand is not a selector", "sync-tags 12"),
+    ]],
+  ]);
+  assert.deepEqual(reachCover(p, "page"), { page: ["type", "type"] });
+});
+
+test("a correlated filter with no _type makes its query any (rules 4, 5)", () => {
+  const p = predictionOf([
+    ["count", '*[count(*[_id == "settings" && relatedId == ^._id]) > 0]', [
+      dep(["settings"], "document", "filter", '*[_id == "settings" && ...]', "sync-tags 5"),
+      dep(["post"], "any", "content", "count(...) > 0: no selector, no _type", "sync-tags 6"),
+    ]],
+    ["projection", '*[_id == "settings"][0]{"posts": *[references(^._id)]}', [
+      dep(["settings"], "document", "content", '*[_id == "settings"]', "sync-tags 1"),
+      dep(["post"], "any", "content", "*[references(^._id)]: no selector, no _type", "sync-tags 6"),
+    ]],
+  ]);
+  assert.deepEqual(reachCover(p, "count").settings, ["any", "any"]);
+  assert.deepEqual(reachCover(p, "projection").settings, ["any", "any"]);
+});
+
+test("content read with no sync tag is predicted never refreshed", () => {
+  const p = predictionOf([
+    ["untagged", "*[_type == \"author\"]", [dep(["author"], "none", "content", "a plain client.fetch outside sanityFetch", "fetch")]],
+  ]);
+  assert.equal(p.cells.untagged.author.reach, null);
+  assert.deepEqual(p.risks, [{ template: "untagged", type: "author", deps: ["a plain client.fetch outside sanityFetch"] }]);
+});
+
 test("a run id that cannot name a file is refused", () => {
   assert.throws(() => execFileSync(process.execPath, [resolve(SCRIPTS, "../sanity/collect.mjs"), "--artifacts", mkdtempSync(join(tmpdir(), "x-")), "--run", "../up"], { stdio: "pipe" }), /run id/);
 });

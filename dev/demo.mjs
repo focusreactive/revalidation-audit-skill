@@ -5,8 +5,9 @@
 //   node skills/revalidation-audit/scripts/core/viewer/serve.mjs dev/demo-audit
 //
 // The site: pages looked up by slug, blog posts looked up by a field not named slug (so every
-// post publish reaches every post), a blog index, a sitemap that reads everything, and one
-// post whose author is shown with no tag of the author's own (never refreshed).
+// post publish reaches every post), a blog index whose "more by the author" lookup has no
+// `_type` (so its whole response carries only the "all" tag), a sitemap that reads everything,
+// and one post whose author is shown with no tag of the author's own (never refreshed).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -58,7 +59,7 @@ const routes = [
     : route("page", `/${p}`, `page-${p}`, [`s:${p}`], [read(`page-${p}`)], ["PAGE", "LAYOUT"])),
   // The last post shows its author with no tag of the author's own: never refreshed.
   ...POSTS.map(([id, path, author], i) => route("post", `/blog/${path}`, id, ["t:post", ...(i < 2 ? [`d:${author}`] : [])], [read(id), read(author, id, "author")], ["POST", "LAYOUT"])),
-  route("blog", "/blog", null, ["t:post", "d:author-ann", "d:author-bob"], POSTS.flatMap(([id, , author]) => [read(id), read(author, id, "author")]), ["POSTS", "LAYOUT"]),
+  route("blog", "/blog", null, ["all"], POSTS.flatMap(([id, , author]) => [read(id), read(author, id, "author")]), ["POSTS", "LAYOUT"]),
   route("sitemap", "/sitemap.xml", null, ["all"], [...PAGES.map((p) => link(`page-${p}`)), ...POSTS.map(([id]) => link(id))], ["SITEMAP"], false),
 ];
 
@@ -91,7 +92,11 @@ const spec = {
       LAYOUT,
     ] },
     { ...templates[2], queries: [
-      { name: "POSTS", groq: '*[_type == "post"]{ title, author-> }', predicted: [P(["post"], "type", "content", '*[_type == "post"]', "list of a type"), P(["author"], "document", "content", "author->", "dereference")] },
+      { name: "POSTS", groq: '*[_type == "post"]{ title, author->, "more": *[references(^.author._ref)]{ title } }', predicted: [
+        P(["post"], "type", "content", '*[_type == "post"]', "list of a type"),
+        P(["author"], "document", "content", "author->", "dereference"),
+        P(["post"], "any", "content", "*[references(^.author._ref)]: no selector and no _type, so the whole response carries only \"all\"", "sync-tags 6"),
+      ] },
       LAYOUT,
     ] },
     { ...templates[3], queries: [
