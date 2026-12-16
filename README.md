@@ -40,6 +40,11 @@ The repository root is the plugin and its own marketplace (`.claude-plugin/`); t
 `skills/revalidation-audit/`. How to work on it: [`CLAUDE.md`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/CLAUDE.md). Tests:
 `node --test`.
 
+## Built by FocusReactive
+
+We are a Sanity agency partner. We build and maintain Sanity + Next.js sites: custom Studio,
+migrations, caching and revalidation. [Work with us](https://focusreactive.com/sanity-expert-agency/).
+
 ## License
 
 MIT, FocusReactive. See [`LICENSE`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/LICENSE).
