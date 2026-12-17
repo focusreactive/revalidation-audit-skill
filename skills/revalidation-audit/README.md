@@ -51,7 +51,8 @@ npx skills add focusreactive/revalidation-audit-skill --global   # all projects
 Or copy this folder into the project's `.claude/skills/`.
 
 Requirements: Node.js 20.11 or newer, no packages. The project uses the Next.js App Router
-and `next-sanity`.
+and `next-sanity`. Checked in December 2026 on Next.js 16.5 (Cache Components) with
+`next-sanity` 13.5 and `sanity` 7.1.
 
 ## Use
 

@@ -25,9 +25,19 @@ npx skills add focusreactive/revalidation-audit-skill            # this project
 npx skills add focusreactive/revalidation-audit-skill --global   # all projects
 ```
 
-Then, in a Claude Code session, run `/revalidation-audit` inside the project, or
-`/revalidation-audit [path to the project]` if the skill is installed globally. What it does,
+## Use
+
+In a Claude Code session, run `/revalidation-audit` inside the project, or
+`/revalidation-audit [path to the project]` if the skill is installed globally. It starts by
+reading the code only; it runs read-only queries against your dataset only after you allow it
+in `revalidation-audit/permissions.json`, and it never writes to the dataset. What it does,
 how to read the table and the access levels: [`skills/revalidation-audit/README.md`](https://github.com/focusreactive/revalidation-audit-skill/blob/main/skills/revalidation-audit/README.md).
+
+## Supported versions
+
+Checked in December 2026 on Next.js 16.5 (App Router, Cache Components) with `next-sanity`
+13.5, `sanity` 7.1 and Query API `v2026-12-01`. The project must use the App Router and
+`next-sanity`. The skill's scripts need Node.js 20.11 or newer and no packages.
 
 ## Read more
 
