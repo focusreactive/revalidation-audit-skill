@@ -91,12 +91,14 @@ a one-off check), put it in `<artifacts>/tools/`, never in this skill's folder.
 
 1. **Audit from the code** (level `code`, always). Nothing is run against the dataset, and
    nothing is missing for that: tag classes follow the measured rules, so you predict them.
-   - Find the Next.js version and whether Cache Components are on; how content is fetched
-     (`defineLive`, `sanityFetch`, a fetch wrapper) and how responses become cache tags; any
-     content read outside that fetch (a plain `client.fetch`, a build-time import), which no
-     publish refreshes; what revalidates (a Sync Tag Invalidate Function, a webhook route,
-     `<SanityLive>`); every route of the app tree, its role, every query it runs and where
-     its params come from (`references/nextjs/routes.md`).
+   - Find the Next.js and `next-sanity` versions and whether Cache Components are on; how
+     content is fetched (`defineLive`, `sanityFetch`, a fetch wrapper) and how responses become
+     cache tags, with which prefix; with Cache Components, which `'use cache'` scope each query
+     runs in; any content read outside that fetch (a plain `client.fetch`, a build-time
+     import), which no publish refreshes; what revalidates (a Sync Tag Invalidate Function, a
+     webhook route, `<SanityLive>`) and whether it revalidates the tags with the prefix the
+     cache stores; every route of the app tree, its role, every query it runs and where its
+     params come from (`references/nextjs/routes.md`).
    - Find the Sanity API version the deployed app sends: the client config, env files in the
      repository, the hosting project's env if the person can show it, or ask. It goes into
      `fetch.apiVersion`, and the report says where it came from. Without it the scripts

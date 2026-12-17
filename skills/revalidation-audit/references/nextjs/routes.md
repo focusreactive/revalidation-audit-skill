@@ -40,11 +40,37 @@ routes came from. Paths written without a router to follow are notional: say so 
 
 ## How the cache sees it
 
-- With `defineLive`, `sanityFetch` tags the cache entry with the response's `syncTags` (in a
-  `'use cache'` scope with Cache Components, through `cacheTag`) plus the tags the caller
-  passes.
-- What revalidates: a Sync Tag Invalidate Function or a webhook calling a route handler that
-  calls `revalidateTag` for each event tag; or `<SanityLive>` in the browser. Read which
-  one the project uses and with which tag prefix.
+Read from `next-sanity` 13.5 and checked on a Next.js 16.5 app with Sanity 7.1 on 2026-12-17;
+for an older `next-sanity`, read its `defineLive` in `node_modules` the same way.
+
+- With `defineLive`, `sanityFetch` tags the cache entry with the response's `syncTags`, each
+  prefixed `sanity:` (`sanity:s1:…`), plus the tags the caller passes. With Cache Components
+  it calls `cacheTag` and `cacheLife` inside the caller's `'use cache'` scope; without them it
+  passes the tags to `fetch` as `next.tags` with `revalidate: false`.
+- **With Cache Components, every `'use cache'` scope is a cache entry of its own.** A tag
+  re-renders the scopes that carry it and the route's shell; a sibling scope keeps its cached
+  result. Measured: revalidating the "any" tag a person page carried from its main scope
+  re-rendered that scope and left the layout's footer scope, which read content untagged, as
+  it was. So give every query the `entry` it runs in (the function or component that holds
+  the `'use cache'`), the same name for queries in one scope, in `routes.json`; without
+  Cache Components leave `entry` out: the route is one entry.
+- Content read outside `sanityFetch` (a plain `client.fetch`, an `unstable_cache` or `fetch`
+  with no sync tags, a build-time import) gets no tag: mark the query `"tagged": false`.
+  The collector still reads what it shows but adds none of its tags, so a route measures the
+  tags the app really stores. In its own entry it is never refreshed; in an entry with tagged
+  queries, or in a route without Cache Components, it is refreshed when they are.
+- What revalidates: `<SanityLive>` (its default action calls `revalidateTag(tag, "max")` in
+  production, so the first request after a publish still gets the old page and triggers the
+  re-render; `updateTag` in development), or a Sync Tag Invalidate Function, alone or with
+  `<SanityLive waitFor="function">`, or a webhook calling a route handler. **Check the
+  prefix in every route handler that revalidates**: a function's `event.data.syncTags` comes
+  without `sanity:`, and `revalidateTag("s1:…")` invalidates nothing that `sanityFetch`
+  cached (measured: nothing re-rendered; with `sanity:s1:…` the scopes carrying it did).
+  `parseTags` from `next-sanity/live` expects tags that already carry the prefix. A handler
+  that passes the tags on unprefixed means no publish reaches the cache through it: the
+  first finding of the report.
 - A route that is not prerendered still gets its tags on first render; build output alone
-  does not show every route's tags.
+  does not show every route's tags. For the prerendered ones, `next build` writes the tags it
+  stored to `.next/server/app/<path>.meta` (`x-next-cache-tags`): at level `fetch`, when the
+  person allows a build, compare them with the route's measured `tags` minus the prefix. They
+  matched exactly on the test app once the untagged query was marked.

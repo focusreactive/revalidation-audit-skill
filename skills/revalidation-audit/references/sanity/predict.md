@@ -33,13 +33,18 @@ on.
   route with no sync tag at all, which no query shape in `sync-tags.md` causes: it is read
   outside the fetch that tags the cache entry (a plain `client.fetch`, a `fetch` with its own
   tags or none, a cache of another layer), or at build time and baked into the output. That
-  is the stale-content risk.
+  is the stale-content risk. Mark such a query `"tagged": false` too, so the collector does not
+  count its tags; every dependency of it is `none` then, whatever class it is written with.
 - `use`: `content` when the result shows something of those documents beyond their URL;
   `link` when it reads only slug values or language to build a link; `filter` when the
   documents only decide what is returned and are not shown.
 - `origin`: the fragment, quoted, and why it gets that class. Name interpolated fragments by
   their constant.
 - `rule`: which rule of `sync-tags.md` applies, or `dereference`.
+
+With Cache Components, write each query's `entry` (`references/nextjs/routes.md`). A `none`
+dependency is then covered only by a type or "any" tag of its own entry, and a type listed in
+one entry is refreshed through that entry's tags, whatever else the route carries.
 
 Also write `documentTypes` at the top of `routes.json`: every document type the schema
 defines, including the ones no query reads, so they show up as untouched rather than missing.
@@ -59,8 +64,13 @@ Go fragment by fragment, outer filter first:
    whole response "any". Name that filter in the `origin` of its `any` entry: adding `_type`
    to it is the fix. Rule 9: several correlated type scans in array projections of one
    response may coarsen it; predict the type tags, and flag the risk of a collapse to "any"
-   for the measurement.
+   for the measurement. Rule 13: a response with 100 or more value-specific tags (a long
+   `_id in` list, many dereferences in one page) collapses to type tags or "any"; predict the
+   collapse when the count can pass 99 and say so in `origin`.
 5. For each, decide `use` from what the projection returns.
+6. A slug tag stands for the value, not the type: a publish of any document with the same
+   slug value reaches the route (a post and a movie both at `aliens`). The prediction cannot
+   know the values; the measurement shows it, and it is a finding only when it costs much.
 
 When the project has a second set of queries to compare (a rewrite in progress), write it as
 `routes.<name>.json` beside `routes.json`: `analyze.mjs` predicts every routes file, and the

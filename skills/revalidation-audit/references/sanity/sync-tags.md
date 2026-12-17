@@ -1,11 +1,14 @@
 # Sync tags: what Sanity tags, measured
 
-Sanity does not document how it chooses the `syncTags` of a response. Everything here was
-measured on a test dataset. The tag classes and rules 1–9 and 12 were last measured on
-2026-12-09 with Query API `v2026-11-02` and `v2026-11-25`, perspectives `published` and
-`drafts`; rules 10 and 11 say when they were measured. Treat it as observed behaviour at that date;
-when a measurement on the audited project disagrees, the measurement wins, and say so in the
-report.
+Sanity documents the outline since late 2026 (https://www.sanity.io/docs/content-lake/sync-tags):
+`_id`, `slug.current` and `_type` are the only selectors, `->` adds the referenced document,
+anything else without `_type` gives the dataset-wide tag, and a response carries fewer than
+100 tags. The rules below agree with that page and go further; where they differ, the
+measurement is written down (rule 13). Everything here was measured on test datasets. The tag
+classes and rules 1–9 and 12 were last measured on 2026-12-09 with Query API `v2026-11-02` and
+`v2026-11-25`, perspectives `published` and `drafts`; rules 10, 11 and 13 say when they were
+measured. Treat it as observed behaviour at that date; when a measurement on the audited
+project disagrees, the measurement wins, and say so in the report.
 
 ## Tag classes
 
@@ -94,6 +97,16 @@ guessing.
     `||` with no selector: `_type == T` next to it gives the type tag (`page` here), and
     without `_type` the whole response gets "any" (rule 6). Measured with rules 1–9.
 
+13. **A response carries at most 99 tags; past that it collapses.** `*[_id in $ids]` with 99
+    ids gets 99 document tags; with 100 it gets one tag: the type tag of the documents it read
+    when they share a type, "any" when no document matched. With `_type == T &&` in the filter
+    the 99 ids still get 99 document tags and no type tag (rule 1); at 100 they collapse to the
+    `T` type tag. Sanity's page says the `_type` filter counts as one more tag and collapses at
+    99; measured, it does not. The `drafts` perspective adds a draft tag per id, so 49 ids get 98
+    tags and 50 collapse. Every value-specific tag of the response counts, from all its parts,
+    so a page with long reference lists can cross the limit. Measured 2026-12-17 at API
+    `v2026-12-01`, perspectives `published` and `drafts`.
+
 ## What a publish sends
 
 The event's tags come from the changed document alone, before and after the change:
@@ -110,7 +123,9 @@ tag is reached by every publish of that type, and a route holding "any" by every
 
 ## In next-sanity
 
-`defineLive` / `sanityFetch` cache a response with its `syncTags` and the caller's own tags,
-and nothing else. A Sync Tag Invalidate Function receives an event's tags and calls
-`revalidateTag` for each, so a route's cache entry is invalidated exactly when it shares a tag
-with the event.
+`defineLive` / `sanityFetch` cache a response with its `syncTags`, each prefixed `sanity:`, and
+the caller's own tags, and nothing else. A Sync Tag Invalidate Function receives an event's
+tags without the prefix; whatever revalidates (`<SanityLive>`, a route handler the function
+calls) calls `revalidateTag` for each with the prefix, so a cache entry is invalidated exactly
+when it shares a tag with the event. How a project wires it, and what to check:
+`references/nextjs/routes.md`.
