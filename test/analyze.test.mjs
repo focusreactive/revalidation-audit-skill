@@ -222,6 +222,73 @@ test("content read with no sync tag is predicted never refreshed", () => {
   assert.deepEqual(p.risks, [{ template: "untagged", type: "author", deps: ["a plain client.fetch outside sanityFetch"] }]);
 });
 
+// Cache Components: every 'use cache' scope is a cache entry of its own. A tag of one entry
+// re-renders that entry and the route's shell, not a sibling entry (measured on Next.js 16.5,
+// next-sanity 13.5: references/nextjs/routes.md).
+function entryPrediction(queries) {
+  const dir = mkdtempSync(join(tmpdir(), "revalidation-audit-test-"));
+  writeFileSync(join(dir, "routes.json"), JSON.stringify({
+    name: "entries", documentTypes: ["person", "movie", "screening", "category"],
+    templates: [{ id: "person", role: "page", queries }],
+  }));
+  node("analyze.mjs", dir);
+  return json(dir, "analysis.json").prediction;
+}
+
+test("content read untagged in its own cache entry is never refreshed by another entry's any", () => {
+  const p = entryPrediction([
+    { name: "PERSON", entry: "Person", groq: '*[_type == "person" && slug.current == $slug][0]{ "movies": *[references(^._id)] }', predicted: [
+      dep(["person"], "slug", "content", "slug.current == $slug", "sync-tags 1"),
+      dep(["movie"], "any", "content", "*[references(^._id)]", "sync-tags 6"),
+    ] },
+    { name: "FOOTER", entry: "Footer", tagged: false, groq: '*[_type == "screening"]{ title }', predicted: [
+      dep(["screening"], "type", "content", "client.fetch in Footer, outside sanityFetch", "sync-tags 1"),
+    ] },
+  ]);
+  // A tagged: false query gets no tag whatever its shape.
+  assert.equal(p.cells.person.screening.deps.find((d) => d.query === "FOOTER").class, "none");
+  assert.equal(p.cells.person.screening.reach, null);
+  assert.deepEqual(p.risks.map((r) => [r.template, r.type]), [["person", "screening"]]);
+});
+
+test("without entries, untagged content is covered by any the route carries", () => {
+  const p = entryPrediction([
+    { name: "PERSON", groq: "…", predicted: [dep(["movie"], "any", "content", "*[references(^._id)]", "sync-tags 6")] },
+    { name: "FOOTER", tagged: false, groq: "…", predicted: [dep(["screening"], "none", "content", "client.fetch", "fetch")] },
+  ]);
+  assert.equal(p.cells.person.screening.reach, "any");
+  assert.deepEqual(p.risks, []);
+});
+
+test("a type listed in its own entry is reached through that entry's tags", () => {
+  const p = entryPrediction([
+    { name: "PERSON", entry: "Person", groq: "…", predicted: [dep(["movie"], "any", "content", "*[references(^._id)]", "sync-tags 6")] },
+    { name: "NAV", entry: "Nav", groq: '*[_type == "category"]', predicted: [dep(["category"], "type", "content", '*[_type == "category"]', "sync-tags 1")] },
+  ]);
+  assert.equal(p.cells.person.category.reach, "type");
+});
+
+test("a measured route split into entries refreshes a document only through the entries that read it", () => {
+  const dir = syntheticAudit();
+  const file = join(dir, "runs/v1.collected.json");
+  const c = JSON.parse(readFileSync(file, "utf8"));
+  // /b carries the page type tag in its "Page" entry; the header is read in a "Header" entry
+  // that the app fetches untagged. Without entries the type tag would not cover the header
+  // either (other type); give /b "any" in the Page entry to show that it still does not.
+  const b = c.run.routes.find((r) => r.id === "/b");
+  b.tags = ["s1:all"];
+  b.entries = { Page: ["s1:all"], Header: [] };
+  b.reads = b.reads.map((r) => ({ ...r, entry: r.doc === "header" ? "Header" : "Page" }));
+  writeFileSync(file, JSON.stringify(c));
+  node("analyze.mjs", dir, "--all");
+  const a = json(dir, "runs/v1.analysis.json");
+  assert.deepEqual([a.cells["/b"].header.rel, a.cells["/b"].header.reach], ["content", null]);
+  assert.deepEqual([a.cells["/b"]["page-b"].rel, a.cells["/b"]["page-b"].reach], ["content", "any"]);
+  // A document /b does not show is still reached through the route's tags.
+  assert.deepEqual([a.cells["/b"]["page-a"].rel, a.cells["/b"]["page-a"].reach], [null, "any"]);
+  assert.deepEqual(a.impact.header.missed, ["/b"]);
+});
+
 test("a run id that cannot name a file is refused", () => {
   assert.throws(() => execFileSync(process.execPath, [resolve(SCRIPTS, "../sanity/collect.mjs"), "--artifacts", mkdtempSync(join(tmpdir(), "x-")), "--run", "../up"], { stdio: "pipe" }), /run id/);
 });
