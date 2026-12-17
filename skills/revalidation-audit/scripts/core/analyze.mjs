@@ -42,12 +42,19 @@ const USES = ["content", "link", "filter"];
 // A response that carries "any" carries it alone (sync-tags rules 6 and 9): in a query with an
 // "any" dependency every other tagged dependency is "any" too, and `own` keeps the class its
 // fragment gets once the cause of "any" is fixed.
+// A query the app reads outside the tagged fetch (`tagged: false`) gets no tag at all, whatever
+// its shape, so its dependencies are "none". `entry` is the cache entry the query runs in: the
+// route, or a 'use cache' scope of its own with Cache Components (references/nextjs/routes.md).
 const depsOf = (q) => {
-  const all = (q.predicted ?? []).some((d) => d.class === "any");
+  const tagged = q.tagged !== false;
+  const entry = q.entry ?? "route";
+  const all = tagged && (q.predicted ?? []).some((d) => d.class === "any");
   return (q.predicted ?? []).map((d) =>
-    all && d.class !== "any" && CLASSES.includes(d.class)
-      ? { ...d, class: "any", own: d.class, query: q.name }
-      : { ...d, query: q.name },
+    !tagged
+      ? { ...d, class: "none", query: q.name, entry }
+      : all && d.class !== "any" && CLASSES.includes(d.class)
+        ? { ...d, class: "any", own: d.class, query: q.name, entry }
+        : { ...d, query: q.name, entry },
   );
 };
 function predict(spec) {
@@ -78,23 +85,37 @@ function predict(spec) {
       );
       if (!mine.length) continue;
       const tagging = mine.filter((d) => CLASSES.includes(d.class));
-      const reach = CLASSES.toReversed().find((c) => tagging.some((d) => d.class === c)) ?? null;
-      const cover = CLASSES.find((c) => tagging.some((d) => d.class === c)) ?? null;
       // How the template uses documents of this type: only from dependencies that name it.
       const shown = mine.filter(
         (d) => (d.types ?? []).includes(type) && (d.use === "content" || d.use === "link"),
       );
+      // A query that lists the whole type (a type or "any" tag) shows every document of it, so
+      // only the tags of the cache entries it runs in refresh them. Otherwise some documents of
+      // the type are not shown, and the tags of the whole route reach those.
+      const shownIn = new Set(shown.map((d) => d.entry));
+      const scoped = tagging.filter((d) => shownIn.has(d.entry));
+      const pool = shown.some((d) => d.class === "type" || d.class === "any") ? scoped : tagging;
+      const reach = CLASSES.toReversed().find((c) => pool.some((d) => d.class === c)) ?? null;
+      const cover = CLASSES.find((c) => pool.some((d) => d.class === c)) ?? null;
       const rel = USES.slice(0, 2).find((u) => shown.some((d) => d.use === u)) ?? null;
       // A dependency that reaches the route with no tag at all (predict.md, "none"), with
-      // nothing broader covering the type.
-      const lost = mine.filter((d) => d.class === "none");
-      const missed =
-        lost.length > 0 && !tagging.some((d) => d.class === "type" || d.class === "any");
+      // nothing broader covering the type in the same cache entry: a tag of another entry
+      // re-renders that entry, not this one.
+      const lost = mine.filter(
+        (d) =>
+          d.class === "none" &&
+          !tagging.some((t) => t.entry === d.entry && (t.class === "type" || t.class === "any")),
+      );
+      const missed = lost.length > 0;
       row[type] = {
         rel,
         reach: missed ? null : reach,
         cover,
-        deps: mine.map(({ query, types: _t, ...d }) => ({ query, ...d })),
+        deps: mine.map(({ query, types: _t, entry, ...d }) => ({
+          query,
+          ...d,
+          ...(entry === "route" ? {} : { entry }),
+        })),
       };
       if (missed) risks.push({ template: tpl.id, type, deps: lost.map((d) => d.origin) });
     }
@@ -224,9 +245,12 @@ function analyseRun(collected) {
     return "link";
   }
 
-  // The most selective class the route shares with the document's publish, or null.
-  function cover(route, docId) {
-    const shared = route.tags.filter((t) => predicted[docId].tags.includes(t));
+  // The most selective class the route shares with the document's publish, or null. A route
+  // split into cache entries (collect.mjs, `entries`) refreshes a document it shows only
+  // through the tags of the entries that read it; `entries` is null otherwise.
+  function cover(route, docId, entries = null) {
+    const own = entries ? [...new Set(entries.flatMap((e) => route.entries?.[e] ?? []))] : route.tags;
+    const shared = own.filter((t) => predicted[docId].tags.includes(t));
     const best = CLASSES.find((c) => shared.some((t) => classOf(t) === c)) ?? null;
     // The broadest shared class is what the route actually reacts to: with a type tag shared,
     // its own _id tag narrows nothing. The most selective one says what would still cover the
@@ -263,8 +287,9 @@ function analyseRun(collected) {
     const rel = {};
     for (const read of route.reads) {
       const k = readKind(read);
-      const cur = (rel[read.doc] ??= { rel: "link", via: [] });
+      const cur = (rel[read.doc] ??= { rel: "link", via: [], entries: new Set() });
       if (k === "content") cur.rel = "content";
+      if (route.entries) cur.entries.add(read.entry ?? "route");
       if (
         read.from &&
         cur.via.length < 6 &&
@@ -280,8 +305,8 @@ function analyseRun(collected) {
     }
     const row = {};
     for (const docId of Object.keys(documents)) {
-      const c = cover(route, docId);
       const r = rel[docId];
+      const c = cover(route, docId, route.entries && r ? [...r.entries] : null);
       if (!r && !c.cover) continue;
       row[docId] = {
         rel: r?.rel ?? null,
@@ -346,7 +371,13 @@ function analyseRun(collected) {
         // A pair shown and never refreshed, where the prediction says the type is covered: the
         // broadest class can agree while one route lost its tag.
         const mMissed = keys.some((k) => !k.startsWith("none:") && k.endsWith(":none"));
-        if ((c?.reach ?? null) !== mReach || (c?.rel ?? null) !== mRel || (c?.reach && mMissed))
+        // Predicted never refreshed, measured so on some routes: the documents of the type that
+        // are not shown may still be reached, which the prediction does not try to say.
+        const bothMissed = c?.rel && !c.reach && mMissed && c.rel === mRel;
+        if (
+          !bothMissed &&
+          ((c?.reach ?? null) !== mReach || (c?.rel ?? null) !== mRel || (c?.reach && mMissed))
+        )
           predictionCheck.push({
             template: tpl,
             type,

@@ -55,7 +55,9 @@ written in this file. The audit only reads: no level writes to the dataset.
 Written by the agent at level `code`, from reading the app; `templates/routes.json` is an
 example. Per template: `id`, `label` (the route pattern), `role` (`page | list | build`),
 `route` (the file), `queries` (`name`, `source` as file:line, `groq` as the app sends it,
-optional fixed `params`), `params` (how to enumerate its routes: a `groq` list query, a `map`
+optional fixed `params`, optional `entry`: the `'use cache'` scope it runs in with Cache
+Components, optional `tagged: false`: read outside the fetch that tags the cache entry),
+`params` (how to enumerate its routes: a `groq` list query, a `map`
 from query param to row field, `const` params), and `path` (`/{language}/{slug}`, filled
 from the params and the row). `ignoreTypes` leaves fixture types out. What this cannot
 describe goes into `hooks.mjs` (`templates/hooks.mjs`).
@@ -96,8 +98,9 @@ One per run, written by `collect.mjs`; collecting again with the same `--run` re
     "routes": [ {
       "id": "/en/about", "template": "page", "path": "/en/about", "alias": "pageAboutEn|null",
       "root": "page-about-en|null",            // the main document, for a page
-      "params": {}, "queries": [ { "name", "params", "warning": "optional" } ],
-      "tags": [],                              // union of syncTags of every query the route runs
+      "params": {}, "queries": [ { "name", "params", "entry": "optional", "tagged": "false, optional", "warning": "optional" } ],
+      "tags": [],                              // union of syncTags of every tagged query the route runs
+      "entries": { "Movie": ["s1:…"], "Footer": [] },  // only when a query names an entry or is untagged
       "reads": [ { "doc": "header-en", "from": "page-about-en", "at": "header", "fields": { "title": ["Main header"] } } ]
     } ]
   }
@@ -110,7 +113,9 @@ One per run, written by `collect.mjs`; collecting again with the same `--run` re
 - `reads`: every place a document appears in the route's result, from running each query
   with `_id` added to every projection. `from` is the document it was reached through, `at`
   the path in that document's projection, `fields` the scalar values read from it (up to
-  three per path). Documents a filter only reads are not in it.
+  three per path). Documents a filter only reads are not in it. With `entries`, each read has
+  the `entry` of the query that read it, and the analysis refreshes a document the route shows
+  only through the tags of those entries.
 
 ## analysis.json · `synctags-analysis/2`
 

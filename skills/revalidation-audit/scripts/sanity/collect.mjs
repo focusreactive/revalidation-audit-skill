@@ -263,18 +263,34 @@ const routes = await pool(planned, 4, async ({ tpl, params, row }) => {
   const tagSet = new Set();
   const reads = [];
   const queries = [];
+  // A route is one cache entry unless its queries name others (`entry`: a 'use cache' scope
+  // with Cache Components). A query the app reads outside the tagged fetch (`tagged: false`)
+  // adds its reads but none of its tags, to its entry or to the route.
+  const split = tpl.queries.some((q) => q.entry || q.tagged === false);
+  const entries = {};
   for (const q of tpl.queries) {
     const p = { ...params, ...q.params };
+    const entry = q.entry ?? "route";
+    const tagged = q.tagged !== false;
     const plain = await query(q.groq, p);
     const probe = await query(instrument(q.groq), p);
-    plain.syncTags.forEach((t) => tagSet.add(t));
+    const own = (entries[entry] ??= new Set());
+    if (tagged)
+      plain.syncTags.forEach((t) => {
+        tagSet.add(t);
+        own.add(t);
+      });
     const same =
       plain.syncTags.length === probe.syncTags.length &&
       plain.syncTags.every((t) => probe.syncTags.includes(t));
-    collectReads(probe.result, null, "", reads, documents);
+    const found = [];
+    collectReads(probe.result, null, "", found, documents);
+    reads.push(...(split ? found.map((r) => ({ ...r, entry })) : found));
     queries.push({
       name: q.name,
       params: p,
+      ...(split ? { entry } : {}),
+      ...(tagged ? {} : { tagged: false }),
       ...(same ? {} : { warning: "instrumented query carried other tags than the original" }),
     });
   }
@@ -292,6 +308,13 @@ const routes = await pool(planned, 4, async ({ tpl, params, row }) => {
     params,
     queries,
     tags: [...tagSet].toSorted(byString),
+    ...(split
+      ? {
+          entries: Object.fromEntries(
+            Object.entries(entries).map(([e, t]) => [e, [...t].toSorted(byString)]),
+          ),
+        }
+      : {}),
     reads,
   };
 });
